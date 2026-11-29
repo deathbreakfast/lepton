@@ -54,16 +54,23 @@ pub(super) async fn first_free(
     let candidates: Vec<ServiceUserHandle> = std::iter::once(handle.clone())
         .chain(handle.suggestions())
         .collect();
-    let keys: Vec<serde_json::Value> = candidates
+    // One `OR` chain of equalities rather than `IN $keys`: the in-memory backend's row filter
+    // reads equality and `OR` but excludes every row on an `IN` term.
+    let params: Vec<(String, serde_json::Value)> = candidates
         .iter()
-        .map(|c| serde_json::Value::String(c.key()))
+        .enumerate()
+        .map(|(i, c)| (format!("k{i}"), serde_json::Value::String(c.key())))
         .collect();
+    let clause = (0..params.len())
+        .map(|i| format!("handle_key = $k{i}"))
+        .collect::<Vec<_>>()
+        .join(" OR ");
     let backend = valence
         .backend_for_table("service_user_account")
         .map_err(|_| ServiceUserError::Misconfigured)?;
     let compiled = CompiledQuery::new(
-        "SELECT handle_key FROM service_user_account WHERE handle_key IN $keys".to_string(),
-        vec![("keys".to_string(), serde_json::Value::Array(keys))],
+        format!("SELECT handle_key FROM service_user_account WHERE {clause}"),
+        params,
     );
     let rows = backend
         .execute_compiled_query(&compiled)

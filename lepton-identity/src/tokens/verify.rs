@@ -87,10 +87,19 @@ impl VerifiedToken {
     }
 }
 
-/// A stored timestamp: Unix seconds (how backends hold `DateTime`) or RFC 3339 text.
+/// Integers at or above this are Unix milliseconds, below it Unix seconds. Seconds stay under
+/// it until the year 5138; milliseconds have been over it since 1973.
+const MILLIS_THRESHOLD: i64 = 100_000_000_000;
+
+/// A stored timestamp: Unix milliseconds (how Valence holds `DateTime`), Unix seconds, or
+/// RFC 3339 text.
 pub fn parse_time(value: &Value) -> Option<DateTime<Utc>> {
-    if let Some(secs) = value.as_i64() {
-        return DateTime::from_timestamp(secs, 0);
+    if let Some(n) = value.as_i64() {
+        return if n.abs() >= MILLIS_THRESHOLD {
+            DateTime::from_timestamp_millis(n)
+        } else {
+            DateTime::from_timestamp(n, 0)
+        };
     }
     DateTime::parse_from_rfc3339(value.as_str()?)
         .ok()
@@ -269,6 +278,24 @@ mod tests {
         assert!(parse_time(&json!("2026-11-02T00:00:00Z")).is_some());
         assert!(parse_time(&json!(null)).is_none());
         assert!(parse_time(&json!("soon")).is_none());
+    }
+
+    #[test]
+    fn parse_time_reads_milliseconds_like_seconds() {
+        let secs = parse_time(&json!(1_793_670_014)).expect("seconds");
+        let millis = parse_time(&json!(1_793_670_014_000_i64)).expect("millis");
+        assert_eq!(secs, millis);
+        assert_eq!(millis.timestamp(), 1_793_670_014);
+        assert!(parse_time(&json!(1.5)).is_none());
+    }
+
+    #[test]
+    fn millisecond_expiry_is_not_read_as_far_future() {
+        let in_30_days = (Utc::now() + chrono::Duration::days(30)).timestamp_millis();
+        let at = parse_time(&json!(in_30_days)).expect("millis");
+        assert!(at < Utc::now() + chrono::Duration::days(31));
+        let past = (Utc::now() - chrono::Duration::days(1)).timestamp_millis();
+        assert!(parse_time(&json!(past)).expect("millis") <= Utc::now());
     }
 
     #[test]
