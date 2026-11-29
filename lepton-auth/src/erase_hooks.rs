@@ -7,6 +7,24 @@
 //! user-owned children (devices, factors, linked identities), on both [`erase_account`](crate::identity_delete::erase_account) and
 //! [`delete_user`](crate::identity_delete::delete_user).
 //!
+//! ## Which hook to use
+//!
+//! [`identity_delete`](crate::identity_delete) has two product seams:
+//!
+//! - [`EraseAccountHook`](crate::identity_delete::EraseAccountHook): runs only in
+//!   [`erase_account`](crate::identity_delete::erase_account), once per member user,
+//!   before anything is deleted. A failure deletes nothing
+//!   ([`IdentityDeleteError::Hook`](crate::identity_delete::IdentityDeleteError::Hook)).
+//!   Use it when the cleanup has to run before any row goes, or needs the account
+//!   still in place.
+//! - [`UserEraseHook`] (this module): runs inside every user delete, so it also runs on
+//!   [`delete_user`](crate::identity_delete::delete_user), but on `erase_account` only
+//!   after the account, contacts and memberships are gone. Use it when the product's
+//!   data has to go on a plain user delete too.
+//!
+//! Register a product in one of them. A product in both is called twice on
+//! `erase_account`, once per seam.
+//!
 //! ## Register a product erase step
 //!
 //! **Prerequisites:** `ssr` feature; a host that erases users with a System
