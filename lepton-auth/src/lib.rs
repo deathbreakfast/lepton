@@ -186,8 +186,12 @@
 //!   longer matches, [`require_recent_verification`] returns `step_up_expired` or
 //!   `step_up_required`. Open the prompt again.
 //! - **Fresh** — [`verify_fresh_totp`] demands a code on that call even when a window is
-//!   open (break-glass reveal, Super User membership, handoff finalize). Same-step
-//!   replay and attempt lockout return `step_up_invalid` / `step_up_rate_limited`.
+//!   open (break-glass reveal, Super User membership, handoff finalize).
+//! - **Refused codes** — A wrong code returns `step_up_invalid` and counts toward the
+//!   attempt budget; once the budget is spent the answer is `step_up_rate_limited`. A
+//!   correct code whose 30-second step was already accepted returns `step_up_reused`
+//!   ("that code was already used") and doesn't count: tell the user to wait for the
+//!   next code.
 //!
 //! Runnable: `cargo run -p lepton-auth --example step_up_totp --features ssr,totp`.
 //! UI retry: `lepton-auth-ui` `StepUpController` / `StepUpDialog`.
