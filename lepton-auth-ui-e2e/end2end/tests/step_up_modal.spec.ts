@@ -63,6 +63,14 @@ async function gotoStepUpDemo(
   await waitForHydration(page);
 }
 
+/** Wait until at least `seconds` remain in the current 30s TOTP step. */
+async function waitForRoomInStep(seconds: number) {
+  const left = 30_000 - (Date.now() % 30_000);
+  if (left < seconds * 1000) {
+    await new Promise((r) => setTimeout(r, left + 200));
+  }
+}
+
 test.describe("pw-step-up-modal", () => {
   test("step_up_modal_totp_happy", async ({ page, request }) => {
     const email = `step-up-ok-${Date.now()}@example.com`;
@@ -78,6 +86,9 @@ test.describe("pw-step-up-modal", () => {
 
     const root = stepUpDialog(page);
     await expect(root).toBeVisible({ timeout: 30_000 });
+    await expect(root.getByTestId("step-up-action")).toHaveText(
+      "Type the code from your authenticator app to finish the demo action.",
+    );
     await root
       .getByTestId("step-up-totp")
       .locator("input")
@@ -205,8 +216,53 @@ test.describe("pw-step-up-modal", () => {
     await expect(root.getByTestId("step-up-not-enrolled")).toBeVisible({
       timeout: 30_000,
     });
+    await expect(root.getByTestId("step-up-action")).toHaveText(
+      "To finish the demo action, you need a code from an authenticator app, and you haven't set one up.",
+    );
+    await expect(
+      root.getByTestId("step-up-open-settings").getByRole("link", {
+        name: "Open Account settings",
+      }),
+    ).toHaveAttribute("href", "/user/account-settings");
     await expect(root.getByTestId("step-up-totp")).toHaveCount(0);
     await expect(page.getByTestId("step-up-demo-success")).toHaveCount(0);
+  });
+
+  test("step_up_modal_window_sad_reused_code", async ({ page, request }) => {
+    const email = `step-up-reused-${Date.now()}@example.com`;
+    const password = "CorrectHorseBattery1!";
+    const seeded = await seedTestData(request, "auth_user_with_totp", {
+      email,
+      password,
+    });
+    expect(seeded.totp_secret).toBeTruthy();
+
+    await gotoStepUpDemo(page, email, password, seeded.totp_secret!);
+    // Both submits must land in the same 30s step, or the second is a new code.
+    await waitForRoomInStep(15);
+    const code = await totpCode(seeded.totp_secret!);
+
+    await clickTestId(page, "step-up-demo-window-trigger");
+    const root = stepUpDialog(page);
+    await expect(root).toBeVisible({ timeout: 30_000 });
+    await root.getByTestId("step-up-totp").locator("input").fill(code);
+    await root.getByTestId("step-up-submit").getByRole("button").click();
+    await expect(root).toBeHidden({ timeout: 30_000 });
+    await expect(page.getByTestId("step-up-demo-result")).toHaveText("success");
+
+    await clickTestId(page, "step-up-demo-window-trigger");
+    await expect(root).toBeVisible({ timeout: 30_000 });
+    await root.getByTestId("step-up-totp").locator("input").fill(code);
+    await root.getByTestId("step-up-submit").getByRole("button").click();
+
+    await expect(root.getByTestId("step-up-error")).toContainText(
+      "That code was already used",
+      { timeout: 30_000 },
+    );
+    await expect(root).toBeVisible();
+    await expect(page.getByTestId("step-up-demo-result")).toHaveText(
+      "unchanged",
+    );
   });
 
   test("step_up_modal_password_and_totp_happy", async ({ page, request }) => {
