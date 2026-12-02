@@ -22,6 +22,9 @@ pub enum AuthDialogKind {
 pub struct AuthDialogCallbacks {
     /// Invoked after a successful auth action.
     pub on_success: Option<Callback<()>>,
+    /// Receives the post-sign-in `redirect_to` and replaces the sign-in form's own
+    /// navigation, so the host picks the landing page. Sign-in only.
+    pub on_redirect: Option<Callback<String>>,
     /// Invoked when the dialog should close.
     pub on_close: Option<Callback<()>>,
     /// Invoked when the user asks to switch to the sign-in form.
@@ -56,6 +59,7 @@ pub fn AuthDialog(
                     <SigninContent
                         referer=referer
                         on_success=callbacks.on_success
+                        on_redirect=callbacks.on_redirect
                         on_switch_signup=callbacks.on_switch_signup
                     />
                 }.into_any(),
@@ -77,5 +81,33 @@ pub fn AuthDialog(
             }}
             </div>
         </AuthModalShell>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+
+    #[test]
+    fn on_redirect_is_carried_and_runs_happy() {
+        Owner::new().with(|| {
+            let got = Arc::new(Mutex::new(None::<String>));
+            let sink = Arc::clone(&got);
+            let callbacks = AuthDialogCallbacks {
+                on_redirect: Some(Callback::new(move |to: String| {
+                    *sink.lock().unwrap() = Some(to);
+                })),
+                ..Default::default()
+            };
+            callbacks.on_redirect.expect("set").run("/welcome".to_owned());
+            assert_eq!(got.lock().unwrap().as_deref(), Some("/welcome"));
+        });
+    }
+
+    #[test]
+    fn on_redirect_defaults_to_none_sad() {
+        assert!(AuthDialogCallbacks::default().on_redirect.is_none());
     }
 }
