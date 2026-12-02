@@ -101,7 +101,10 @@ mod tests {
                 })),
                 ..Default::default()
             };
-            callbacks.on_redirect.expect("set").run("/welcome".to_owned());
+            callbacks
+                .on_redirect
+                .expect("set")
+                .run("/welcome".to_owned());
             assert_eq!(got.lock().unwrap().as_deref(), Some("/welcome"));
         });
     }
