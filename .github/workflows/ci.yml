@@ -144,6 +144,75 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    # One Mailpit per run-lanes.sh lane. The Tachyon swarm starts these as
+    # sidecars sharing the test job's network, so each binds its own lane's
+    # ports: SMTP 21000 + PORT + i, API 22000 + PORT + i, with PORT=3120 from
+    # lepton-auth-ui-e2e/end2end/lanes.conf. Change them together.
+    services:
+      mailpit-lane-1:
+        image: axllent/mailpit:v1.21
+        env:
+          MP_SMTP_BIND_ADDR: 0.0.0.0:24121
+          MP_UI_BIND_ADDR: 0.0.0.0:25121
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports: ["24121:24121", "25121:25121"]
+      mailpit-lane-2:
+        image: axllent/mailpit:v1.21
+        env:
+          MP_SMTP_BIND_ADDR: 0.0.0.0:24122
+          MP_UI_BIND_ADDR: 0.0.0.0:25122
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports: ["24122:24122", "25122:25122"]
+      mailpit-lane-3:
+        image: axllent/mailpit:v1.21
+        env:
+          MP_SMTP_BIND_ADDR: 0.0.0.0:24123
+          MP_UI_BIND_ADDR: 0.0.0.0:25123
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports: ["24123:24123", "25123:25123"]
+      mailpit-lane-4:
+        image: axllent/mailpit:v1.21
+        env:
+          MP_SMTP_BIND_ADDR: 0.0.0.0:24124
+          MP_UI_BIND_ADDR: 0.0.0.0:25124
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports: ["24124:24124", "25124:25124"]
+      mailpit-lane-5:
+        image: axllent/mailpit:v1.21
+        env:
+          MP_SMTP_BIND_ADDR: 0.0.0.0:24125
+          MP_UI_BIND_ADDR: 0.0.0.0:25125
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports: ["24125:24125", "25125:25125"]
+      mailpit-lane-6:
+        image: axllent/mailpit:v1.21
+        env:
+          MP_SMTP_BIND_ADDR: 0.0.0.0:24126
+          MP_UI_BIND_ADDR: 0.0.0.0:25126
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports: ["24126:24126", "25126:25126"]
+      mailpit-lane-7:
+        image: axllent/mailpit:v1.21
+        env:
+          MP_SMTP_BIND_ADDR: 0.0.0.0:24127
+          MP_UI_BIND_ADDR: 0.0.0.0:25127
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports: ["24127:24127", "25127:25127"]
+      mailpit-lane-8:
+        image: axllent/mailpit:v1.21
+        env:
+          MP_SMTP_BIND_ADDR: 0.0.0.0:24128
+          MP_UI_BIND_ADDR: 0.0.0.0:25128
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports: ["24128:24128", "25128:25128"]
     steps:
       - uses: actions/checkout@v5
 
