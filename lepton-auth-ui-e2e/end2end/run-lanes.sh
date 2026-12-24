@@ -18,7 +18,8 @@
 # results.json, playwright.log, server.log}, stages.tsv, summary.{md,json}.
 # timing.tsv is one line: lane, t0 (server start), t1 (ready), t2 (done), rc.
 # The exit code comes from Playwright's results only: non-zero on any failed,
-# missing or duplicated test, or a server that never became ready.
+# missing or duplicated test, a server that never became ready, or a lane whose
+# lane_setup failed.
 set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -123,7 +124,14 @@ run_lane() {
   port=$(port_of "$i")
   o=$out/lane-$i
   mkdir -p "$o/srv"
-  if declare -F lane_setup >/dev/null; then lane_setup "$i" "$port" "$o"; fi
+  # A lane whose setup fails (a service it needs isn't there) runs nothing and
+  # is reported as infra (rc 97), not as failed tests.
+  if declare -F lane_setup >/dev/null && ! lane_setup "$i" "$port" "$o"; then
+    t0=$(now)
+    echo "run-lanes: lane $i setup failed (infra); $(cat "$o/setup.log" 2>/dev/null)" >"$o/playwright.log"
+    printf '%s\t%s\t%s\t%s\t%s\n' "$i" "$t0" "$t0" "$t0" 97 >"$o/timing.tsv"
+    return 0
+  fi
   local lane_env=${LANE_ENV:-}
   lane_env=${lane_env//\{port\}/$port}
   t0=$(now)

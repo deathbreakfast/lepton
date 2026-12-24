@@ -104,7 +104,7 @@ def cmd_merge(a):
     for k in expected:
         want[k] = want.get(k, 0) + 1
     counts, lanes, failed = {}, [], []
-    dead = []
+    dead, setup_failed = [], []
     for d in sorted(glob.glob(os.path.join(a.run, "lane-*")),
                     key=lambda p: int(p.rsplit("-", 1)[1])):
         i = d.rsplit("-", 1)[1]
@@ -119,6 +119,8 @@ def cmd_merge(a):
                 row["rc"] = int(cols[4])
         if row["rc"] == 98:
             dead.append(int(i))
+        elif row["rc"] == 97:
+            setup_failed.append(int(i))
         res = os.path.join(d, "results.json")
         if os.path.exists(res):
             for key, _, test in tests_of(res):
@@ -135,13 +137,14 @@ def cmd_merge(a):
     unexpected = sorted(k for k in counts if k not in set(expected))
     stages = read_stages(a.stages)
     ok = (not failed and not missing and not dups and not dead
+          and not setup_failed
           and all(r["rc"] == 0 for r in lanes))
     summary = {
         "ok": ok, "expected": len(expected), "ran": sum(counts.values()),
         "passed": sum(r["passed"] for r in lanes),
         "failed": [{"lane": i, "title": k} for i, k in failed],
         "missing": missing, "duplicates": dups, "unexpected": unexpected,
-        "dead_servers": dead, "lanes": lanes,
+        "dead_servers": dead, "setup_failed": setup_failed, "lanes": lanes,
         "stages": {k: float(v) for k, v in stages},
     }
     with open(os.path.join(a.run, "summary.json"), "w") as f:
@@ -161,7 +164,9 @@ def cmd_merge(a):
     for label, items in (("Failed", [f"lane {i}: {k}" for i, k in failed]),
                          ("Missing (never ran)", missing),
                          ("Duplicated", dups),
-                         ("Server never ready, lane", [str(i) for i in dead])):
+                         ("Server never ready, lane", [str(i) for i in dead]),
+                         ("Lane setup failed (infra, see lane-N/setup.log), lane",
+                          [str(i) for i in setup_failed])):
         if items:
             md += ["", f"## {label}", ""] + [f"- {x}" for x in items]
     with open(os.path.join(a.run, "summary.md"), "w") as f:
