@@ -27,6 +27,7 @@ fn setup() {
     static ONCE: Once = Once::new();
     install_test_gate();
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
+    valence::deletion::register_deletion_run_schema_for_tests();
     ONCE.call_once(|| install_service_users_per_owner(HOST_LIMIT).expect("first install"));
 }
 

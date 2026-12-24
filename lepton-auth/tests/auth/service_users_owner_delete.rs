@@ -22,6 +22,7 @@ use support::system_valence;
 async fn delete_user_removes_service_users_happy() {
     install_test_gate();
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
+    valence::deletion::register_deletion_run_schema_for_tests();
     let sys = system_valence("service_users_owner_delete").await;
     let (_, first, _) = seed_service_user(&sys, "maker-alice", "first").await;
     let (alice, _, _) = seed_service_user(&sys, "maker-alice", "second").await;
@@ -51,6 +52,7 @@ async fn delete_user_removes_service_users_happy() {
 async fn owner_erasure_cascades_service_user_rows() {
     install_test_gate();
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
+    valence::deletion::register_deletion_run_schema_for_tests();
     let sys = system_valence("service_users_owner_cascade").await;
     let (_, owned, _) = seed_service_user(&sys, "maker-alice", "downstream").await;
     assert!(
@@ -109,6 +111,7 @@ pub async fn seed_account_with_members(sys: &Valence, name: &str, members: &[&st
 async fn erase_account_removes_member_service_users_happy() {
     install_test_gate();
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
+    valence::deletion::register_deletion_run_schema_for_tests();
     let sys = system_valence("service_users_erase_account").await;
     let (_, first, _) = seed_service_user(&sys, "maker-erase-a", "erase-first").await;
     let (_, second, _) = seed_service_user(&sys, "maker-erase-a", "erase-second").await;
@@ -138,6 +141,7 @@ async fn erase_account_removes_member_service_users_happy() {
 async fn erase_missing_account_keeps_service_users_sad() {
     install_test_gate();
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
+    valence::deletion::register_deletion_run_schema_for_tests();
     let sys = system_valence("service_users_erase_missing").await;
     let (_, kept, _) = seed_service_user(&sys, "maker-erase-missing", "erase-kept").await;
 
