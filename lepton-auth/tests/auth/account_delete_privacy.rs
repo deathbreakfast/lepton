@@ -18,6 +18,7 @@ use valence::{Actor, Model, RecordId};
 
 fn ensure_deletion_dispatcher() {
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
+    valence::deletion::register_deletion_run_schema_for_tests();
 }
 
 async fn seed_owner_account(valence: &valence::Valence) -> (RecordId, RecordId, String) {

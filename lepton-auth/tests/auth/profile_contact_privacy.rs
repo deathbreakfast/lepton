@@ -191,6 +191,7 @@ async fn share_settings_apply_per_field_happy() {
 #[tokio::test]
 async fn contact_fields_erased_with_the_user_happy() {
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
+    valence::deletion::register_deletion_run_schema_for_tests();
     let sys = system_valence("profile_contact_erase").await;
     let profile = seed_profile(&sys, "contact-alice", "contact-bob").await;
 

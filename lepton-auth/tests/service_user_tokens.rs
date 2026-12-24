@@ -23,6 +23,7 @@ use valence::{Actor, Model, RecordId};
 fn setup() {
     install_test_gate();
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
+    valence::deletion::register_deletion_run_schema_for_tests();
 }
 
 /// Raw stored row, bypassing privacy.
