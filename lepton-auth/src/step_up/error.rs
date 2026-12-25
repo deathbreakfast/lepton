@@ -11,9 +11,13 @@ pub enum StepUpError {
     /// No enabled TOTP factor; send the user to Account Settings.
     #[error("reason_class=totp_enrollment_required: enroll totp in account settings")]
     TotpEnrollmentRequired,
-    /// Presented code rejected or reused within the same time step.
-    #[error("reason_class=step_up_invalid: invalid or reused totp code")]
+    /// Presented code rejected.
+    #[error("reason_class=step_up_invalid: invalid totp code")]
     StepUpInvalid,
+    /// Presented code is correct but its time step was already accepted.
+    /// Wait for the next code; this does not count toward the attempt budget.
+    #[error("reason_class=step_up_reused: that code was already used")]
+    StepUpReused,
     /// Attempt budget exhausted; wait for lockout to expire.
     #[error("reason_class=step_up_rate_limited: too many totp attempts")]
     StepUpRateLimited,
@@ -39,6 +43,7 @@ impl StepUpError {
             Self::AuthRequired => "auth_required",
             Self::TotpEnrollmentRequired => "totp_enrollment_required",
             Self::StepUpInvalid => "step_up_invalid",
+            Self::StepUpReused => "step_up_reused",
             Self::StepUpRateLimited => "step_up_rate_limited",
             Self::StepUpRequired => "step_up_required",
             Self::StepUpExpired => "step_up_expired",
@@ -72,5 +77,18 @@ mod tests {
     #[test]
     fn expired_reason_class() {
         assert_eq!(StepUpError::StepUpExpired.reason_class(), "step_up_expired");
+    }
+
+    #[test]
+    fn reused_reason_class_and_prefix() {
+        let err = StepUpError::StepUpReused;
+        assert_eq!(err.reason_class(), "step_up_reused");
+        let msg = err.to_server_fn_error().to_string();
+        assert!(
+            msg.contains(
+                "STEP_UP:step_up_reused: reason_class=step_up_reused: that code was already used"
+            ),
+            "expected reused prefix, got {msg}"
+        );
     }
 }

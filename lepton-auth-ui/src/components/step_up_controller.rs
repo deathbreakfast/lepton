@@ -29,6 +29,11 @@ pub struct StepUpRequest {
     pub title: String,
     /// Optional supporting sentence under the title.
     pub description: Option<String>,
+    /// What the code confirms, as a verb phrase such as `read orders-db-password`.
+    ///
+    /// The dialog draws "Type the code from your authenticator app to {action}."
+    /// (and names the action in the no-authenticator state too).
+    pub action: Option<String>,
     /// Which fields to show.
     pub policy: StepUpPolicy,
 }
@@ -38,6 +43,7 @@ impl Default for StepUpRequest {
         Self {
             title: "Confirm it's you".to_string(),
             description: None,
+            action: None,
             policy: StepUpPolicy::Totp,
         }
     }
@@ -53,6 +59,8 @@ pub struct StepUpController {
     open: RwSignal<bool>,
     request: RwSignal<StepUpRequest>,
     error: RwSignal<Option<String>>,
+    /// The server said the caller has no authenticator enrolled.
+    enrollment_required: RwSignal<bool>,
     /// One-shot callback for the active challenge (cleared on cancel / success).
     on_verified: RwSignal<Option<Callback<StepUpFactors>>>,
     submitting: RwSignal<bool>,
@@ -66,6 +74,7 @@ impl StepUpController {
             open: RwSignal::new(false),
             request: RwSignal::new(StepUpRequest::default()),
             error: RwSignal::new(None),
+            enrollment_required: RwSignal::new(false),
             on_verified: RwSignal::new(None),
             submitting: RwSignal::new(false),
         }
@@ -89,6 +98,13 @@ impl StepUpController {
         self.error
     }
 
+    /// True after [`Self::report_enrollment_required`] until the next request,
+    /// cancel or success.
+    #[must_use]
+    pub const fn enrollment_required(&self) -> RwSignal<bool> {
+        self.enrollment_required
+    }
+
     /// True while the host is finishing the sensitive action after Continue.
     #[must_use]
     pub const fn submitting(&self) -> RwSignal<bool> {
@@ -105,6 +121,7 @@ impl StepUpController {
             "step-up requested"
         );
         self.error.set(None);
+        self.enrollment_required.set(false);
         self.submitting.set(false);
         self.request.set(request);
         self.on_verified.set(Some(on_verified));
@@ -131,6 +148,7 @@ impl StepUpController {
     pub fn complete_success(&self) {
         self.submitting.set(false);
         self.error.set(None);
+        self.enrollment_required.set(false);
         self.on_verified.set(None);
         self.open.set(false);
     }
@@ -141,6 +159,19 @@ impl StepUpController {
         self.error.set(Some(message.into()));
     }
 
+    /// Keep the dialog open and switch it to the no-authenticator state
+    /// (a warning and an "Open Account settings" link) after the server
+    /// answered `totp_enrollment_required`.
+    pub fn report_enrollment_required(&self) {
+        tracing::debug!(
+            operation = "lepton_auth_ui.step_up.enrollment_required",
+            "step-up needs an enrolled authenticator"
+        );
+        self.submitting.set(false);
+        self.error.set(None);
+        self.enrollment_required.set(true);
+    }
+
     /// Cancel without invoking the verified callback.
     pub fn cancel(&self) {
         tracing::debug!(
@@ -149,6 +180,7 @@ impl StepUpController {
         );
         self.submitting.set(false);
         self.error.set(None);
+        self.enrollment_required.set(false);
         self.on_verified.set(None);
         self.open.set(false);
     }
@@ -195,6 +227,7 @@ mod tests {
                 StepUpRequest {
                     title: "Confirm".into(),
                     description: Some("desc".into()),
+                    action: None,
                     policy: StepUpPolicy::Totp,
                 },
                 Callback::new(move |_| called.set(true)),
@@ -248,6 +281,7 @@ mod tests {
                 StepUpRequest {
                     title: "first".into(),
                     description: None,
+                    action: None,
                     policy: StepUpPolicy::Totp,
                 },
                 Callback::new(move |_| first.update(|n| *n += 1)),
@@ -256,6 +290,7 @@ mod tests {
                 StepUpRequest {
                     title: "second".into(),
                     description: None,
+                    action: None,
                     policy: StepUpPolicy::PasswordAndTotp,
                 },
                 Callback::new(move |_| second.update(|n| *n += 1)),
@@ -267,6 +302,44 @@ mod tests {
             });
             assert_eq!(first.get_untracked(), 0);
             assert_eq!(second.get_untracked(), 1);
+        });
+    }
+
+    #[test]
+    fn request_defaults_to_no_action() {
+        assert_eq!(StepUpRequest::default().action, None);
+    }
+
+    #[test]
+    fn report_enrollment_required_keeps_open_and_stops_submitting() {
+        with_owner(|| {
+            let ctrl = StepUpController::new();
+            ctrl.request(StepUpRequest::default(), Callback::new(move |_| {}));
+            ctrl.submit_factors(StepUpFactors {
+                totp_code: "123456".into(),
+                password: None,
+            });
+            ctrl.report_error("stale");
+            ctrl.report_enrollment_required();
+            assert!(ctrl.open().get_untracked());
+            assert!(ctrl.enrollment_required().get_untracked());
+            assert!(ctrl.error().get_untracked().is_none());
+            assert!(!ctrl.submitting().get_untracked());
+        });
+    }
+
+    #[test]
+    fn enrollment_required_clears_on_new_request_and_cancel() {
+        with_owner(|| {
+            let ctrl = StepUpController::new();
+            ctrl.request(StepUpRequest::default(), Callback::new(move |_| {}));
+            ctrl.report_enrollment_required();
+            ctrl.request(StepUpRequest::default(), Callback::new(move |_| {}));
+            assert!(!ctrl.enrollment_required().get_untracked());
+
+            ctrl.report_enrollment_required();
+            ctrl.cancel();
+            assert!(!ctrl.enrollment_required().get_untracked());
         });
     }
 }
