@@ -444,6 +444,7 @@ async fn create_photo_and_set_active(
         stored.file_status.clone(),
         user.id.clone(),
         Utc::now(),
+        None,
     )
     .map_err(|_| {
         (
