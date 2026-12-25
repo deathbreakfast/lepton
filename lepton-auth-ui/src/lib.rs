@@ -155,7 +155,9 @@
 //! step_up.request(
 //!     StepUpRequest {
 //!         title: "Confirm it's you".into(),
-//!         description: Some("Enter your authenticator code.".into()),
+//!         description: None,
+//!         // Drawn as "Type the code from your authenticator app to grant Read to Mara."
+//!         action: Some("grant Read to Mara".into()),
 //!         policy: StepUpPolicy::Totp,
 //!     },
 //!     Callback::new(move |factors| {
@@ -163,6 +165,9 @@
 //!         leptos::task::spawn_local(async move {
 //!             match grant_permission(target, factors.totp_code).await {
 //!                 Ok(()) => step_up.complete_success(),
+//!                 Err(e) if e.to_string().contains("STEP_UP:totp_enrollment_required") => {
+//!                     step_up.report_enrollment_required();
+//!                 }
 //!                 Err(e) => step_up.report_error(e.to_string()),
 //!             }
 //!         });
@@ -170,6 +175,12 @@
 //! );
 //! assert!(step_up.open().get());
 //! ```
+//!
+//! When the server answers `totp_enrollment_required`, call
+//! [`StepUpController::report_enrollment_required`]: the dialog stays open and
+//! switches to a warning with an "Open Account settings" link. Map
+//! `STEP_UP:step_up_reused` to a sentence telling the user to wait for the next
+//! code, and pass it to [`StepUpController::report_error`].
 //!
 //! For password + TOTP, use [`StepUpPolicy::PasswordAndTotp`] and pass both factors
 //! into your server fn. Server-side verify: [`lepton_auth::factor`].

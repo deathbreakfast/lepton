@@ -30,6 +30,11 @@ pub fn StepUpContent(controller: StepUpController) -> impl IntoView {
         },
     );
 
+    // The server's answer (`report_enrollment_required`) or the client check.
+    let not_enrolled = Signal::derive(move || {
+        controller.enrollment_required().get() || enrollment.get() == Some(Some(false))
+    });
+
     // Clear fields when a new challenge opens.
     Effect::new(move |_| {
         if controller.open().get() {
@@ -72,6 +77,27 @@ pub fn StepUpContent(controller: StepUpController) -> impl IntoView {
         <div data-testid="step-up-dialog">
             <Flex vertical=true gap=FlexGap::Medium>
                 {move || {
+                    controller.request_signal().get().action.map_or_else(
+                        || ().into_any(),
+                        |action| {
+                            let line = if not_enrolled.get() {
+                                format!(
+                                    "To {action}, you need a code from an authenticator app, and you haven't set one up."
+                                )
+                            } else {
+                                format!("Type the code from your authenticator app to {action}.")
+                            };
+                            view! {
+                                <div data-testid="step-up-action">
+                                    <Body1>{line}</Body1>
+                                </div>
+                            }
+                            .into_any()
+                        },
+                    )
+                }}
+
+                {move || {
                     controller
                         .request_signal()
                         .get()
@@ -104,14 +130,14 @@ pub fn StepUpContent(controller: StepUpController) -> impl IntoView {
                     </div>
                 </Show>
 
-                {move || match enrollment.get() {
-                    None | Some(None) => view! {
+                {move || match (not_enrolled.get(), enrollment.get()) {
+                    (false, None | Some(None)) => view! {
                         <Body1>"Checking authenticator…"</Body1>
                     }.into_any(),
-                    Some(Some(false)) => view! {
+                    (true, _) | (false, Some(Some(false))) => view! {
                         <div data-testid="step-up-not-enrolled">
                             <MessageBar intent=MessageBarIntent::Warning>
-                                "Set up an authenticator in Account Settings before this action."
+                                "Set one up in Account settings, then come back. This takes about a minute."
                             </MessageBar>
                             <Flex gap=FlexGap::Small>
                                 <div data-testid="step-up-cancel">
@@ -125,13 +151,13 @@ pub fn StepUpContent(controller: StepUpController) -> impl IntoView {
                                 </div>
                                 <div data-testid="step-up-open-settings">
                                     <Link href=lepton_auth::paths::USER_ACCOUNT_SETTINGS>
-                                        "Open settings"
+                                        "Open Account settings"
                                     </Link>
                                 </div>
                             </Flex>
                         </div>
                     }.into_any(),
-                    Some(Some(true)) => {
+                    (false, Some(Some(true))) => {
                         let policy = controller.request_signal().get().policy;
                         view! {
                             <Flex vertical=true gap=FlexGap::Medium>

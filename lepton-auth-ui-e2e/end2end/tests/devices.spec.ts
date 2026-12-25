@@ -3,6 +3,7 @@ import {
   expect,
   installVirtualAuthenticator,
   clickTestId,
+  waitForHydration,
 } from "./fixtures";
 
 async function gotoAccountSettingsSignedIn(
@@ -25,6 +26,7 @@ async function gotoAccountSettingsSignedIn(
     timeout: 60_000,
   });
   await expect(page.getByTestId("devices-section")).toBeVisible();
+  await waitForHydration(page);
 }
 
 test.describe("pw-devices account settings", () => {
@@ -70,9 +72,13 @@ test.describe("pw-devices account settings", () => {
     const email = `devices-pk-${Date.now()}@example.com`;
     const password = "CorrectHorseBattery1!";
     await gotoAccountSettingsSignedIn(page, auth, email, password);
-    await expect(page.getByTestId("devices-add-passkey")).toBeVisible();
+    await expect(page.getByTestId("devices-add-passkey")).toBeVisible({
+      timeout: 60_000,
+    });
 
-    await page.getByTestId("devices-passkey-label").locator("input").fill("E2E passkey");
+    const labelInput = page.getByTestId("devices-passkey-label").locator("input");
+    await labelInput.fill("E2E passkey");
+    await expect(labelInput).toHaveValue("E2E passkey");
     await clickTestId(page, "devices-add-passkey");
     await expect(page.getByTestId("devices-list")).toBeVisible({
       timeout: 60_000,
@@ -120,6 +126,7 @@ test.describe("pw-devices account settings", () => {
     await expect(page.getByTestId("devices-row")).toContainText(/Revoke me/i, {
       timeout: 30_000,
     });
+    await expect(page.getByTestId("devices-row")).toContainText(/Trusted/i);
 
     await clickTestId(page, "devices-revoke");
     await expect(page.getByTestId("devices-empty")).toBeVisible({

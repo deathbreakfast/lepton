@@ -107,6 +107,7 @@ pub fn ShellChrome() -> impl IntoView {
                 on_switch_signin: Some(Callback::new(move |()| kind.set(AuthDialogKind::Signin))),
                 on_switch_signup: Some(Callback::new(move |()| kind.set(AuthDialogKind::Signup))),
                 on_success: Some(Callback::new(move |()| open.set(false))),
+                on_redirect: None,
             }
         />
     }
