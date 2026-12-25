@@ -25,8 +25,7 @@ pub use lepton_identity::generated::{
     ProfilePhotoReference, ServiceUserAccount, ServiceUserAccountOwnerKind,
     ServiceUserAccountQuery, ServiceUserAccountReference, ServiceUserAccountStatus,
     ServiceUserActivity, ServiceUserActivityKind, ServiceUserActivityReference, ServiceUserToken,
-    User, UserAppearance, UserAppearanceReference, UserProfile, UserProfileChatHandleShare,
-    UserProfileContactEmailShare, UserProfileContactPhoneShare, UserProfileReference, UserQuery,
+    User, UserAppearance, UserAppearanceReference, UserProfile, UserProfileReference, UserQuery,
     UserReference, UserStatus, UserUserType,
 };
 
