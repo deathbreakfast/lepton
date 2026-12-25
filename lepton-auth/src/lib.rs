@@ -186,12 +186,8 @@
 //!   longer matches, [`require_recent_verification`] returns `step_up_expired` or
 //!   `step_up_required`. Open the prompt again.
 //! - **Fresh** — [`verify_fresh_totp`] demands a code on that call even when a window is
-//!   open (break-glass reveal, Super User membership, handoff finalize).
-//! - **Refused codes** — A wrong code returns `step_up_invalid` and counts toward the
-//!   attempt budget; once the budget is spent the answer is `step_up_rate_limited`. A
-//!   correct code whose 30-second step was already accepted returns `step_up_reused`
-//!   ("that code was already used") and doesn't count: tell the user to wait for the
-//!   next code.
+//!   open (break-glass reveal, Super User membership, handoff finalize). Same-step
+//!   replay and attempt lockout return `step_up_invalid` / `step_up_rate_limited`.
 //!
 //! Runnable: `cargo run -p lepton-auth --example step_up_totp --features ssr,totp`.
 //! UI retry: `lepton-auth-ui` `StepUpController` / `StepUpDialog`.
@@ -266,8 +262,6 @@
 //! Service users, registered or built-in, and anonymous callers get
 //! [`service_users::ServiceUserError::NotAUser`], so a service user never manages itself.
 //! Deleting the owner's user through [`identity_delete`] deletes their service users.
-//! Products that keep their own data for a user register an [`erase_hooks`] step that runs
-//! before that delete.
 //!
 //! Suspending records the status only. The host refuses a suspended service user when it
 //! authenticates one ([Authentication is the host's
@@ -345,8 +339,6 @@ pub mod delivery_settings;
 pub mod devices;
 #[cfg(feature = "email")]
 pub mod email_delivery;
-#[cfg(feature = "ssr")]
-pub mod erase_hooks;
 pub mod events;
 pub mod factor;
 #[cfg(feature = "ssr")]

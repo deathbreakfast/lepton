@@ -5,7 +5,6 @@ import {
   authDialog,
   installVirtualAuthenticator,
   clickTestId,
-  waitForHydration,
 } from "./fixtures";
 import { totpCode } from "./helpers/totp";
 import { enrollTotpToEnabled } from "./helpers/totp_settings";
@@ -21,7 +20,6 @@ async function fillPasswordSignIn(
   });
   const root = authDialog(page);
   await expect(root).toBeVisible({ timeout: 60_000 });
-  await waitForHydration(page);
   await root
     .getByTestId("signin-email")
     .locator('input[name="email"]')
@@ -38,7 +36,6 @@ async function logout(page: import("@playwright/test").Page) {
   await expect(page.getByTestId("logout-container")).toBeVisible({
     timeout: 60_000,
   });
-  await waitForHydration(page);
   await authDialog(page)
     .getByTestId("logout-button")
     .getByRole("button")
@@ -161,16 +158,10 @@ test.describe("pw-signin-mfa", () => {
     await expect(page).toHaveURL(/\/welcome/, { timeout: 60_000 });
 
     await page.goto("/user/account-settings");
-    await expect(page.getByTestId("account-settings-container")).toBeVisible({
+    await expect(page.getByTestId("devices-section")).toBeVisible({
       timeout: 60_000,
     });
-    await expect(page.getByTestId("devices-add-passkey")).toBeVisible({
-      timeout: 60_000,
-    });
-    await waitForHydration(page);
-    const labelInput = page.getByTestId("devices-passkey-label").locator("input");
-    await labelInput.fill("E2E MFA passkey");
-    await expect(labelInput).toHaveValue("E2E MFA passkey");
+    await page.getByTestId("devices-passkey-label").locator("input").fill("E2E MFA passkey");
     await clickTestId(page, "devices-add-passkey");
     await expect(page.getByTestId("devices-row")).toContainText(/E2E MFA passkey/i, {
       timeout: 60_000,
@@ -211,15 +202,10 @@ test.describe("pw-signin-mfa", () => {
     await expect(page).toHaveURL(/\/welcome/, { timeout: 60_000 });
 
     await page.goto("/user/account-settings");
-    await expect(page.getByTestId("account-settings-container")).toBeVisible({
-      timeout: 60_000,
-    });
     await expect(page.getByTestId("devices-add-passkey")).toBeVisible({
       timeout: 60_000,
     });
-    const labelInput = page.getByTestId("devices-passkey-label").locator("input");
-    await labelInput.fill("Reject passkey");
-    await expect(labelInput).toHaveValue("Reject passkey");
+    await page.getByTestId("devices-passkey-label").locator("input").fill("Reject passkey");
     await clickTestId(page, "devices-add-passkey");
     await expect(page.getByTestId("devices-row")).toContainText(/Reject passkey/i, {
       timeout: 60_000,

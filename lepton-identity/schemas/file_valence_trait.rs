@@ -17,6 +17,9 @@ valence_trait_schema! {
             },
             uploaded_by: { r#type: FieldType::Record("user"), required: true },
             uploaded_at: { r#type: FieldType::DateTime, required: true },
+            // Set by the scan worker when it promotes or quarantines the file.
+            // Null while pending.
+            scanned_at: { r#type: FieldType::DateTime, required: false },
         ],
         connections: [
             uploaded_by: {

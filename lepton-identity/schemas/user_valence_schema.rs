@@ -72,9 +72,7 @@ valence_schema! {
                 r#type: FieldType::Enum(&["active", "disabled", "pending_verification"]),
                 required: false,
                 policies: {
-                    // Any signed-in user can tell whether another user is active, so
-                    // people lists can leave out disabled and unverified accounts.
-                    read: { allow: [AUTHENTICATED] },
+                    read: { allow: [OWNER_BY_ID] },
                 },
             },
             primary_email: {
