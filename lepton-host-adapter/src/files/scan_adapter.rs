@@ -56,6 +56,8 @@ impl FileScanAdapter for ProfilePhotoScanAdapter {
             .map_err(FileScanAdapterError::Valence)?
             .set_file_status(FileFileStatus::Available)
             .map_err(FileScanAdapterError::Valence)?
+            .set_scanned_at(chrono::Utc::now())
+            .map_err(FileScanAdapterError::Valence)?
             .commit()
             .await
             .map_err(FileScanAdapterError::Valence)?;
@@ -72,6 +74,8 @@ impl FileScanAdapter for ProfilePhotoScanAdapter {
             .ok_or(FileScanAdapterError::NotFound)?;
         row.get_mutable(valence, valence::use_!(r"When the **virus scan** flags your uploaded **profile photo** as infected, we **mark the photo quarantined**. The file stays in quarantine storage and is never served to you or anyone else."))
             .set_file_status(FileFileStatus::Quarantined)
+            .map_err(FileScanAdapterError::Valence)?
+            .set_scanned_at(chrono::Utc::now())
             .map_err(FileScanAdapterError::Valence)?
             .commit()
             .await
