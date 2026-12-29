@@ -7,3 +7,4 @@ step_up_modal.spec.ts › pw-step-up-modal › step_up_modal_no_totp_enrolled
 step_up_modal.spec.ts › pw-step-up-modal › step_up_modal_password_and_totp_happy
 step_up_modal.spec.ts › pw-step-up-modal › step_up_modal_password_and_totp_sad_bad_password
 step_up_modal.spec.ts › pw-step-up-modal › step_up_modal_password_and_totp_sad_bad_totp
+step_up_modal.spec.ts › pw-step-up-modal › step_up_modal_window_sad_reused_code

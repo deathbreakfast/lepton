@@ -130,6 +130,10 @@ async fn apply_success(
 
 /// Verify a TOTP code against a loaded factor (throttle, same-step replay, seal/migrate).
 ///
+/// A correct code whose time step was already accepted returns
+/// [`StepUpError::StepUpReused`] without counting toward the attempt budget; a
+/// wrong code always counts.
+///
 /// Used by [`verify_totp_for_session`] and [`verify_fresh_totp`]. Exposed so library
 /// tests (and hosts that already hold a [`TotpFactor`] under System Valence) can
 /// exercise the verify core without a Leptos session extract.
@@ -148,19 +152,24 @@ pub async fn verify_code_against_factor(
     }
     let failed = factor.failed_attempts().copied().unwrap_or(0);
     let step = current_step(now.timestamp());
-    if step_already(factor.last_used_step().copied(), now.timestamp()) {
-        return Err(apply_failure(valence, factor, failed, now).await?);
-    }
     let open = unseal_totp_secret(factor.secret_sealed()).map_err(|e| match e {
         crate::factor::FactorChallengeError::TotpSecret => StepUpError::TotpSecret,
         _ => StepUpError::StepUpInvalid,
     })?;
-    match verify_totp_against_sealed(&open, code, Some(now.timestamp().cast_unsigned())) {
-        Ok(()) => {
+    let matches =
+        verify_totp_against_sealed(&open, code, Some(now.timestamp().cast_unsigned())).is_ok();
+    match (
+        matches,
+        step_already(factor.last_used_step().copied(), now.timestamp()),
+    ) {
+        // A correct code for a step already accepted: someone holding a valid
+        // code is not guessing, so it doesn't spend the attempt budget.
+        (true, true) => Err(StepUpError::StepUpReused),
+        (true, false) => {
             apply_success(valence, factor, factor.secret_sealed(), step, now).await?;
             Ok(())
         }
-        Err(_) => Err(apply_failure(valence, factor, failed, now).await?),
+        (false, _) => Err(apply_failure(valence, factor, failed, now).await?),
     }
 }
 

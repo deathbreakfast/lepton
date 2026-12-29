@@ -1,5 +1,6 @@
 //! E2e harness: sensitive actions gated by [`lepton_auth_ui::StepUpDialog`].
 
+use lepton_auth::actions::step_up::verify_step_up_totp;
 use lepton_auth_ui::{StepUpController, StepUpDialog, StepUpFactors, StepUpPolicy, StepUpRequest};
 use leptos::prelude::*;
 use orbital_core_components::{Body1, Caption1, Subtitle1};
@@ -12,6 +13,7 @@ use crate::page_shell::E2ePageShell;
 
 /// Demo page that opens step-up before calling harness server fns.
 #[component]
+#[allow(clippy::too_many_lines)] // three demo triggers and their result in one card
 pub fn E2eStepUpDemo(controller: StepUpController) -> impl IntoView {
     let result = RwSignal::new(String::from("idle"));
 
@@ -21,6 +23,7 @@ pub fn E2eStepUpDemo(controller: StepUpController) -> impl IntoView {
             StepUpRequest {
                 title: "Confirm it's you".into(),
                 description: Some("Enter your authenticator code to complete this action.".into()),
+                action: Some("finish the demo action".into()),
                 policy: StepUpPolicy::Totp,
             },
             Callback::new(move |factors: StepUpFactors| {
@@ -48,6 +51,7 @@ pub fn E2eStepUpDemo(controller: StepUpController) -> impl IntoView {
                 description: Some(
                     "Re-enter your password and an authenticator code to continue.".into(),
                 ),
+                action: None,
                 policy: StepUpPolicy::PasswordAndTotp,
             },
             Callback::new(move |factors: StepUpFactors| {
@@ -67,6 +71,8 @@ pub fn E2eStepUpDemo(controller: StepUpController) -> impl IntoView {
             }),
         );
     });
+
+    let run_window = window_step_up(controller, result);
 
     view! {
         <E2ePageShell data_testid="step-up-demo-container">
@@ -107,6 +113,14 @@ pub fn E2eStepUpDemo(controller: StepUpController) -> impl IntoView {
                                     "Sensitive action (password + TOTP)"
                                 </Button>
                             </div>
+                            <div data-testid="step-up-demo-window-trigger">
+                                <Button
+                                    appearance=ButtonAppearance::Secondary
+                                    on_click=Callback::new(move |_| run_window.run(()))
+                                >
+                                    "Open step-up window"
+                                </Button>
+                            </div>
                         </Flex>
                     </Flex>
                 </CardContent>
@@ -114,6 +128,55 @@ pub fn E2eStepUpDemo(controller: StepUpController) -> impl IntoView {
             <StepUpDialog controller=controller />
         </E2ePageShell>
     }
+}
+
+/// Lepton's own step-up window verify, so its reason classes reach the dialog.
+fn window_step_up(controller: StepUpController, result: RwSignal<String>) -> Callback<()> {
+    Callback::new(move |(): ()| {
+        result.set("idle".into());
+        controller.request(
+            StepUpRequest {
+                title: "Confirm it's you".into(),
+                description: None,
+                action: Some("open a step-up window".into()),
+                policy: StepUpPolicy::Totp,
+            },
+            Callback::new(move |factors: StepUpFactors| {
+                leptos::task::spawn_local_scoped(async move {
+                    match verify_step_up_totp(factors.totp_code).await {
+                        Ok(_) => {
+                            result.set("success".into());
+                            controller.complete_success();
+                        }
+                        Err(e) => {
+                            result.set("unchanged".into());
+                            let text = e.to_string();
+                            if text.contains("STEP_UP:totp_enrollment_required") {
+                                controller.report_enrollment_required();
+                            } else {
+                                controller.report_error(map_window_err(&text));
+                            }
+                        }
+                    }
+                });
+            }),
+        );
+    })
+}
+
+/// Words for Lepton's `STEP_UP:<reason_class>` answers.
+fn map_window_err(text: &str) -> String {
+    if text.contains("STEP_UP:step_up_reused") {
+        return "That code was already used. Wait for the next one in your authenticator app."
+            .into();
+    }
+    if text.contains("STEP_UP:step_up_invalid") {
+        return "Authenticator code is incorrect".into();
+    }
+    if text.contains("STEP_UP:step_up_rate_limited") {
+        return "Too many tries. Wait a few minutes, then try again.".into();
+    }
+    text.to_string()
 }
 
 fn map_step_up_err(e: &ServerFnError) -> String {

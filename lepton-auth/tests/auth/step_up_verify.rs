@@ -1,4 +1,4 @@
-//! Step-up verify core: replay, throttle, corrupt seal, legacy migrate (TM-2).
+//! Step-up verify core: replay (reused vs wrong), throttle, corrupt seal, legacy migrate (TM-2).
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
@@ -76,7 +76,7 @@ async fn seed_enabled_factor(
 }
 
 #[tokio::test]
-async fn same_step_code_replay_denied_sad() {
+async fn same_step_code_replay_reports_reused_sad() {
     std::env::set_var("LEPTON_TOTP_ALLOW_TEST_SEAL_KEY", "1");
     let valence = system_valence("step_up_replay").await;
     let user = seed_user(&valence).await;
@@ -98,9 +98,64 @@ async fn same_step_code_replay_denied_sad() {
     let err = verify_code_against_factor(&valence, &factor_after, &code, now)
         .await
         .expect_err("same-step replay");
+    assert!(matches!(err, StepUpError::StepUpReused));
+    assert_eq!(err.reason_class(), "step_up_reused");
+    assert!(err.to_string().contains("that code was already used"));
+    assert!(!err.to_string().contains(&code));
+
+    let factor_final = TotpFactor::get(&factor_id, &valence, valence::use_!(r"**Test:** Fixture **Totp Factor** reload for `tests` so the suite can assert a replay leaves the attempt budget alone. CI and developers running the suite only."))
+        .await
+        .expect("get")
+        .expect("present");
+    assert_eq!(
+        factor_final.failed_attempts().copied().unwrap_or(0),
+        0,
+        "a replayed correct code must not count toward the attempt budget"
+    );
+    assert!(factor_final.locked_until().is_none());
+}
+
+/// A code no skew window accepts at `now` (the verifier allows one step either side).
+fn wrong_code(totp: &TOTP, now: chrono::DateTime<Utc>) -> String {
+    let t = now.timestamp().cast_unsigned();
+    let valid = [t - 30, t, t + 30].map(|at| totp.generate(at));
+    ["000000", "111111", "222222"]
+        .into_iter()
+        .find(|c| !valid.iter().any(|v| v == c))
+        .expect("one candidate is wrong")
+        .to_string()
+}
+
+#[tokio::test]
+async fn same_step_wrong_code_counts_as_invalid_sad() {
+    std::env::set_var("LEPTON_TOTP_ALLOW_TEST_SEAL_KEY", "1");
+    let valence = system_valence("step_up_replay_wrong").await;
+    let user = seed_user(&valence).await;
+    let totp = fixture_totp();
+    let now = Utc::now();
+    let code = totp.generate(now.timestamp().cast_unsigned());
+
+    let (factor_id, factor) =
+        seed_enabled_factor(&valence, &user, FIXTURE_SECRET_B32.into(), None, None, None).await;
+    verify_code_against_factor(&valence, &factor, &code, now)
+        .await
+        .expect("first verify in step");
+
+    let factor_after = TotpFactor::get(&factor_id, &valence, valence::use_!(r"**Test:** Fixture **Totp Factor** reload for `tests` so the suite can send a wrong code inside an already-used step. CI and developers running the suite only."))
+        .await
+        .expect("get")
+        .expect("present");
+    let err = verify_code_against_factor(&valence, &factor_after, &wrong_code(&totp, now), now)
+        .await
+        .expect_err("wrong code in used step");
     assert!(matches!(err, StepUpError::StepUpInvalid));
     assert_eq!(err.reason_class(), "step_up_invalid");
-    assert!(!err.to_string().contains(&code));
+
+    let factor_final = TotpFactor::get(&factor_id, &valence, valence::use_!(r"**Test:** Fixture **Totp Factor** reload for `tests` so the suite can assert a wrong code spends the attempt budget. CI and developers running the suite only."))
+        .await
+        .expect("get")
+        .expect("present");
+    assert_eq!(factor_final.failed_attempts().copied().unwrap_or(0), 1);
 }
 
 #[tokio::test]

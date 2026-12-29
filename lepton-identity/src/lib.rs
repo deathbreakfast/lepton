@@ -298,6 +298,7 @@
 //! - [`generated`] — Valence identity models
 //! - [`auth::hash_password`] — Argon2 PHC helper
 //! - [`ownership`] / [`side_effects`] — signup ownership and mutation hooks
+//! - [`profiles`] — the default display name and the email display name backfill
 //! - [`config`] — host settings such as the service user limit per owner
 //! - [`device_signin`] — device sign-in (RFC 8628): device and user codes, and the
 //!   `device_authorization` and `signed_in_device` tables' privacy rules
@@ -318,6 +319,7 @@ pub mod generated;
 /// Signup-time row ownership assignment for identity models.
 pub mod ownership;
 pub mod privacy_policies;
+pub mod profiles;
 pub mod protected_fields;
 pub mod service_users;
 /// Valence mutation side effects for identity models.
