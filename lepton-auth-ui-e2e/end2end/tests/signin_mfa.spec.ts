@@ -345,6 +345,7 @@ test.describe("pw-signin-mfa", () => {
 
     await page.goto("/user/account-settings");
     await expect(page.getByTestId("devices-row")).toBeVisible({ timeout: 60_000 });
+    await waitForHydration(page);
     await clickTestId(page, "devices-revoke");
     await expect(page.getByTestId("devices-row")).toHaveCount(0, {
       timeout: 30_000,
