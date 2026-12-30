@@ -1,4 +1,4 @@
-import { clickTestId } from "../../shared";
+import { clickTestId, waitForHydration } from "../../shared";
 import { expect } from "@playwright/test";
 import {
   totpCode,
@@ -11,19 +11,17 @@ export type EnrolledTotp = {
 };
 
 /**
- * Click Set up until the Scan step shows. A click made before the page
- * hydrates is dropped, so retry while the idle step is still showing.
+ * Click Set up and wait for the Scan step. Waits for hydration first, since a
+ * click made on the server-rendered button is dropped.
  */
 export async function startTotpSetup(
   page: import("@playwright/test").Page,
 ): Promise<void> {
-  const scan = page.getByTestId("totp-settings-scan");
-  await expect(async () => {
-    if (await page.getByTestId("totp-settings-idle").isVisible()) {
-      await clickTestId(page, "totp-settings-setup");
-    }
-    await expect(scan).toBeVisible({ timeout: 10_000 });
-  }).toPass({ timeout: 60_000 });
+  await waitForHydration(page);
+  await clickTestId(page, "totp-settings-setup");
+  await expect(page.getByTestId("totp-settings-scan")).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /** Idle → Scan → Confirm → Recovery ack → Enabled. Caller must be on account-settings. */

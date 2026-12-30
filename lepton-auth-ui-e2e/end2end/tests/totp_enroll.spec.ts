@@ -3,6 +3,7 @@ import {
   expect,
   authDialog,
   clickTestId,
+  waitForHydration,
 } from "./fixtures";
 import { totpCode, totpSecretFromManualLocator } from "./helpers/totp";
 import {
@@ -31,6 +32,7 @@ async function gotoAccountSettingsSignedIn(
     timeout: 60_000,
   });
   await expect(page.getByTestId("totp-settings-section")).toBeVisible();
+  await waitForHydration(page);
 }
 
 async function logout(page: import("@playwright/test").Page) {
@@ -56,6 +58,7 @@ async function fillPasswordSignIn(
   });
   const root = authDialog(page);
   await expect(root).toBeVisible({ timeout: 60_000 });
+  await waitForHydration(page);
   await root
     .getByTestId("signin-email")
     .locator('input[name="email"]')

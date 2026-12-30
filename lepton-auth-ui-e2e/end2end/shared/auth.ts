@@ -78,9 +78,9 @@ export async function signInAs(
 }
 
 /**
- * Fill the sign-in form and submit it. A submit made before the page hydrates
- * is dropped (and can clear the fields), so refill and retry until the URL
- * changes, which shows the submit was handled.
+ * Fill the sign-in form and submit it. Waits for hydration first: a submit made
+ * before it is dropped and can clear the fields. The retry stays as a guard for
+ * a dialog that mounts after the page hydrates.
  */
 export async function submitSignin(
   page: import("@playwright/test").Page,
@@ -88,6 +88,7 @@ export async function submitSignin(
   password: string,
 ): Promise<void> {
   const root = authDialog(page);
+  await waitForHydration(page);
   const start = page.url();
   await expect(async () => {
     if (page.url() !== start) return;

@@ -217,6 +217,7 @@ test.describe("pw-signin-mfa", () => {
     await expect(page.getByTestId("devices-add-passkey")).toBeVisible({
       timeout: 60_000,
     });
+    await waitForHydration(page);
     const labelInput = page.getByTestId("devices-passkey-label").locator("input");
     await labelInput.fill("Reject passkey");
     await expect(labelInput).toHaveValue("Reject passkey");
@@ -344,6 +345,7 @@ test.describe("pw-signin-mfa", () => {
 
     await page.goto("/user/account-settings");
     await expect(page.getByTestId("devices-row")).toBeVisible({ timeout: 60_000 });
+    await waitForHydration(page);
     await clickTestId(page, "devices-revoke");
     await expect(page.getByTestId("devices-row")).toHaveCount(0, {
       timeout: 30_000,
