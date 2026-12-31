@@ -7,8 +7,8 @@ use leptos_router::NavigateOptions;
 use orbital_base_components::Handler;
 use orbital_core_components::Text;
 use orbital_core_components::{
-    Body1, Button, ButtonAppearance, ButtonType, Field, Flex, FlexGap, InfoLabel, InfoLabelInfo,
-    Input, InputAppearance, InputBind, InputEvents, InputType, Link, MessageBar, MessageBarIntent,
+    Body1, Button, ButtonAppearance, ButtonType, Field, Flex, FlexGap, Input, InputAppearance,
+    InputBind, InputEvents, InputType, Link, MessageBar, MessageBarIntent,
 };
 use orbital_motion::{MotionCurve, OrbitalPresence, PresenceMotion, SlideFrom};
 
@@ -18,9 +18,9 @@ use lepton_auth::actions::totp::{
     begin_totp_enroll_ui, confirm_totp_enroll_ui, PendingTotpEnrollView,
 };
 use lepton_auth::routes::sanitize_referer_path;
-use lepton_auth::security::password_requirement_results;
 
 use super::oauth_provider_buttons::OAuthProviderButtons;
+use super::password_requirements::PasswordRequirementList;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SignupPage {
@@ -66,15 +66,6 @@ pub fn SignupContent(
     let totp_code = RwSignal::new(String::new());
     let totp_busy = RwSignal::new(false);
 
-    let password_requirements =
-        Memo::new(move |_| password_requirement_results(&password_preview.get()));
-    let has_unmet_password_requirements = Memo::new(move |_| {
-        password_requirements
-            .get()
-            .into_iter()
-            .any(|requirement| !requirement.satisfied)
-    });
-
     let finish_wizard = Callback::new(move |()| {
         let target = sanitize_referer_path(Some(referer.get()));
         navigate(&target, NavigateOptions::default());
@@ -115,26 +106,6 @@ pub fn SignupContent(
     });
 
     let (style_sheet, class_names) = turf::inline_style_sheet_values! {
-        .RequirementList {
-            margin: 0;
-            padding-left: 18px;
-            display: grid;
-            gap: 4px;
-        }
-
-        .RequirementPending {
-            color: var(--colorNeutralForeground2, #605e5c);
-        }
-
-        .RequirementMet {
-            color: var(--colorPaletteGreenForeground1, #107c10);
-            font-weight: 600;
-        }
-
-        .RequirementUnmet {
-            color: var(--colorPaletteRedForeground1, #d13438);
-        }
-
         .WizardFrame {
             min-height: 12rem;
             width: 100%;
@@ -178,7 +149,7 @@ pub fn SignupContent(
                                 .value()
                                 .get()
                                 .and_then(Result::err)
-                                .map_or_else(String::new, |e| e.to_string())
+                                .map_or_else(String::new, |e| crate::friendly_error(&e))
                         }}
                     </MessageBar>
                 </div>
@@ -303,47 +274,13 @@ pub fn SignupContent(
                                 </Field>
                             </div>
                             <div data-testid="signup-password-help">
-                                <MessageBar intent=Signal::derive(move || {
-                                    if confirm_focused.get()
-                                        && password_blurred.get()
-                                        && has_unmet_password_requirements.get()
-                                    {
-                                        MessageBarIntent::Error
-                                    } else {
-                                        MessageBarIntent::Info
-                                    }
-                                })>
-                                    <InfoLabel>
-                                        "Password requirements (hover for details)"
-                                        <InfoLabelInfo slot>
-                                            <div>
-                                                <Text>"Password requirements"</Text>
-                                                <ul class=class_names.requirement_list>
-                                                    {move || {
-                                                        let show_unmet_error = confirm_focused.get()
-                                                            && password_blurred.get();
-                                                        password_requirements
-                                                            .get()
-                                                            .into_iter()
-                                                            .map(|item| {
-                                                                let class_name = if item.satisfied {
-                                                                    class_names.requirement_met
-                                                                } else if show_unmet_error {
-                                                                    class_names.requirement_unmet
-                                                                } else {
-                                                                    class_names.requirement_pending
-                                                                };
-                                                                view! {
-                                                                    <li class=class_name>{item.label}</li>
-                                                                }
-                                                            })
-                                                            .collect_view()
-                                                    }}
-                                                </ul>
-                                            </div>
-                                        </InfoLabelInfo>
-                                    </InfoLabel>
-                                </MessageBar>
+                                <PasswordRequirementList
+                                    password=password_preview.into()
+                                    show_unmet=Signal::derive(move || {
+                                        confirm_focused.get() && password_blurred.get()
+                                    })
+                                    list_test_id="signup-password-requirements"
+                                />
                             </div>
                             <div data-testid="signup-submit">
                                 <Button
@@ -374,7 +311,7 @@ pub fn SignupContent(
                                         .value()
                                         .get()
                                         .and_then(Result::err)
-                                        .map_or_else(String::new, |e| e.to_string())
+                                        .map_or_else(String::new, |e| crate::friendly_error(&e))
                                 }}
                             </MessageBar>
                         </Show>
@@ -411,6 +348,25 @@ pub fn SignupContent(
                                 </Button>
                             </ActionForm>
                         </div>
+                        {move || match resend_action.value().get() {
+                            Some(Ok(())) => view! {
+                                <div data-testid="signup-email-resend-success">
+                                    <MessageBar intent=MessageBarIntent::Success>
+                                        "We sent a new code to your email. It can take a minute to arrive."
+                                    </MessageBar>
+                                </div>
+                            }
+                            .into_any(),
+                            Some(Err(e)) => view! {
+                                <div data-testid="signup-email-resend-error">
+                                    <MessageBar intent=MessageBarIntent::Error>
+                                        {crate::friendly_error(&e)}
+                                    </MessageBar>
+                                </div>
+                            }
+                            .into_any(),
+                            None => ().into_any(),
+                        }}
                         <div data-testid="signup-email-skip">
                             <Button
                                 appearance=ButtonAppearance::Transparent
@@ -460,7 +416,7 @@ pub fn SignupContent(
                                                 phone_busy.set(false);
                                             }
                                             Err(e) => {
-                                                page_error.set(Some(e.to_string()));
+                                                page_error.set(Some(crate::friendly_error(&e)));
                                                 phone_busy.set(false);
                                             }
                                         }
@@ -495,7 +451,7 @@ pub fn SignupContent(
                                                 go_next(SignupPage::Totp);
                                             }
                                             Err(e) => {
-                                                page_error.set(Some(e.to_string()));
+                                                page_error.set(Some(crate::friendly_error(&e)));
                                                 phone_busy.set(false);
                                             }
                                         }
@@ -540,7 +496,7 @@ pub fn SignupContent(
                                                     totp_busy.set(false);
                                                 }
                                                 Err(e) => {
-                                                    page_error.set(Some(e.to_string()));
+                                                    page_error.set(Some(crate::friendly_error(&e)));
                                                     totp_busy.set(false);
                                                 }
                                             }
@@ -583,7 +539,7 @@ pub fn SignupContent(
                                                             finish_wizard.run(());
                                                         }
                                                         Err(e) => {
-                                                            page_error.set(Some(e.to_string()));
+                                                            page_error.set(Some(crate::friendly_error(&e)));
                                                             totp_busy.set(false);
                                                         }
                                                     }

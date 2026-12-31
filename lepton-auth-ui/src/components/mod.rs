@@ -13,6 +13,7 @@ mod confirm_account_prompt;
 mod logout_content;
 mod oauth_callback_content;
 mod oauth_provider_buttons;
+mod password_requirements;
 mod password_reset_confirm_content;
 mod password_reset_dialog;
 mod password_reset_request_content;

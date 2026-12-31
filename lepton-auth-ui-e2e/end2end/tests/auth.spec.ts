@@ -172,6 +172,12 @@ test.describe("pw-auth route pages", () => {
     await expect(root.getByTestId("signin-error")).toBeVisible({
       timeout: 30_000,
     });
+    await expect(root.getByTestId("signin-error")).toContainText(
+      "That email and password don't match. Check them, or reset your password.",
+    );
+    await expect(root.getByTestId("signin-error")).not.toContainText(
+      /server function|reason_class/,
+    );
     await expect(page.getByTestId("user-menu-signin")).toBeVisible();
   });
 
@@ -259,16 +265,49 @@ test.describe("pw-auth route pages", () => {
       page.getByTestId("password-reset-confirm-container"),
     ).toBeVisible({ timeout: 60_000 });
     const dialog = resetDialog(page);
-    await dialog
-      .locator('input[name="new_password"]')
-      .fill("CorrectHorseBattery1!");
-    await dialog
-      .locator('input[name="confirm_password"]')
-      .fill("CorrectHorseBattery1!");
+    await expect(dialog.getByTestId("password-reset-link-invalid")).toContainText(
+      "This reset link has expired or was already used. Send yourself a new one.",
+      { timeout: 30_000 },
+    );
+    await expect(dialog.locator('input[name="new_password"]')).toHaveCount(0);
+  });
+
+  test("pw-auth-reset-confirm-used-link-sad", async ({ page, request }) => {
+    const email = `reset-used-${Date.now()}@example.com`;
+    const seeded = await seedTestData(request, "auth_reset_token", {
+      email,
+      password: "CorrectHorseBattery1!",
+    });
+    expect(seeded.reset_token).toBeTruthy();
+    const link = `/auth/reset/confirm?token=${encodeURIComponent(seeded.reset_token!)}`;
+    await page.goto(link);
+    let dialog = resetDialog(page);
+    await expect(dialog).toBeVisible({ timeout: 60_000 });
+    const newPass = "NewCorrectHorseBattery2!";
+    await dialog.locator('input[name="new_password"]').fill(newPass);
+    await dialog.locator('input[name="confirm_password"]').fill(newPass);
     await dialog.getByRole("button", { name: /reset password/i }).click();
+    await expect(dialog.getByText(/password reset complete/i)).toBeVisible({
+      timeout: 30_000,
+    });
+
+    // Opening the same link again says it was used, before any typing.
+    await page.goto(link);
+    dialog = resetDialog(page);
+    const invalid = dialog.getByTestId("password-reset-link-invalid");
+    await expect(invalid).toContainText(
+      "This reset link has expired or was already used. Send yourself a new one.",
+      { timeout: 60_000 },
+    );
+    await expect(dialog.locator('input[name="new_password"]')).toHaveCount(0);
+    await dialog
+      .getByTestId("password-reset-send-new-link")
+      .getByRole("button")
+      .click();
+    await expect(page).toHaveURL(/\/auth\/reset\/request/, { timeout: 30_000 });
     await expect(
-      dialog.getByTestId("password-reset-confirm-error"),
-    ).toBeVisible({ timeout: 30_000 });
+      page.getByTestId("password-reset-request-container"),
+    ).toBeVisible({ timeout: 60_000 });
   });
 });
 

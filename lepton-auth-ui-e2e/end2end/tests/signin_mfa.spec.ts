@@ -116,7 +116,7 @@ test.describe("pw-signin-mfa", () => {
     await expect(root.getByTestId("signin-mfa-remember")).toContainText(
       "30 days",
     );
-    await root.getByTestId("signin-mfa-remember").locator('input[name="remember"]').check();
+    await root.getByTestId("signin-mfa-remember").getByRole("checkbox").check();
     await root
       .getByTestId("signin-mfa-totp")
       .locator('input[name="code"]')
@@ -332,7 +332,7 @@ test.describe("pw-signin-mfa", () => {
     await expect(root.getByTestId("signin-mfa-step")).toBeVisible({
       timeout: 30_000,
     });
-    await root.getByTestId("signin-mfa-remember").locator('input[name="remember"]').check();
+    await root.getByTestId("signin-mfa-remember").getByRole("checkbox").check();
     await root
       .getByTestId("signin-mfa-totp")
       .locator('input[name="code"]')

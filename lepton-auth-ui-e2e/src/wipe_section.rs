@@ -42,7 +42,7 @@ pub fn E2eWipeSection() -> impl IntoView {
                                             .and_then(Result::err)
                                             .map_or_else(
                                                 || "Unable to delete the account right now.".to_string(),
-                                                |e| e.to_string(),
+                                                |e| lepton_auth_ui::friendly_error(&e),
                                             )
                                     }}
                                 </MessageBar>

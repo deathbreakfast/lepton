@@ -108,19 +108,31 @@ pub async fn verify_email_token(
         .unsafe_system_valence()
         .map_err(|e| crate::ssr_support::map_higgs_err(&e))?;
 
-    let token_record =
-        match consume_email_verification_token(&valence, &auth_user.id, &otp_code).await? {
-            Ok(record) => record,
-            Err(err) => {
-                log_credential_audit(
-                    "email_verification",
-                    Some(auth_user.email.as_str()),
-                    "failure",
-                    Some(err.reason_class()),
-                );
-                return Err(ServerFnError::new(err.message().to_string()));
+    let token_record = match consume_email_verification_token(&valence, &auth_user.id, &otp_code)
+        .await?
+    {
+        Ok(record) => record,
+        Err(err) => {
+            log_credential_audit(
+                "email_verification",
+                Some(auth_user.email.as_str()),
+                "failure",
+                Some(err.reason_class()),
+            );
+            if err == crate::token_helpers::TokenLifecycleError::Locked {
+                let wait =
+                    crate::token_helpers::email_verification_lockout_secs(&valence, &auth_user.id)
+                        .await?;
+                if let Some(secs) = wait {
+                    return Err(ServerFnError::new(format!(
+                        "{} (retry_after_secs={secs})",
+                        err.message()
+                    )));
+                }
             }
-        };
+            return Err(ServerFnError::new(err.message().to_string()));
+        }
+    };
 
     let email_bare = valence::extract_id_from_record(token_record.user_email())
         .map_err(|e| ServerFnError::new(e.to_string()))?;

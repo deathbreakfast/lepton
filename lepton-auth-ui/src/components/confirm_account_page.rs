@@ -108,7 +108,7 @@ pub fn ConfirmAccountPage() -> impl IntoView {
                     phone_busy.set(false);
                 }
                 Err(e) => {
-                    phone_error.set(Some(e.to_string()));
+                    phone_error.set(Some(crate::friendly_error(&e)));
                     phone_busy.set(false);
                 }
             }
@@ -128,7 +128,7 @@ pub fn ConfirmAccountPage() -> impl IntoView {
                     refresh();
                 }
                 Err(e) => {
-                    phone_error.set(Some(e.to_string()));
+                    phone_error.set(Some(crate::friendly_error(&e)));
                     phone_busy.set(false);
                 }
             }
@@ -146,7 +146,7 @@ pub fn ConfirmAccountPage() -> impl IntoView {
                     refresh();
                 }
                 Err(e) => {
-                    confirm_error.set(Some(e.to_string()));
+                    confirm_error.set(Some(crate::friendly_error(&e)));
                     confirm_busy.set(false);
                 }
             }
@@ -253,7 +253,7 @@ pub fn ConfirmAccountPage() -> impl IntoView {
                                                                             .and_then(Result::err)
                                                                             .map_or_else(
                                                                                 || "Unable to verify email.".to_string(),
-                                                                                |e| e.to_string(),
+                                                                                |e| crate::friendly_error(&e),
                                                                             )
                                                                     }}
                                                                 </MessageBar>
@@ -458,7 +458,7 @@ pub fn ConfirmAccountPage() -> impl IntoView {
                             }
                             Some(Err(e)) => view! {
                                 <MessageBar intent=MessageBarIntent::Error>
-                                    {e.to_string()}
+                                    {crate::friendly_error(&e)}
                                 </MessageBar>
                             }
                             .into_any(),
