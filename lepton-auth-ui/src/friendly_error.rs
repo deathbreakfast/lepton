@@ -3,7 +3,7 @@
 //! Server functions answer with text such as
 //! `error deserializing server function arguments: Invalid credentials` or
 //! `error running server function: STEP_UP:step_up_invalid: …`. That text is for logs.
-//! [`friendly_error`] turns it into one sentence a person can act on, and every Lepton
+//! [`friendly_error()`] turns it into one sentence a person can act on, and every Lepton
 //! dialog shows that sentence instead.
 //!
 //! ```rust
@@ -44,7 +44,7 @@ pub fn friendly_error(err: &ServerFnError) -> String {
     friendly_error_text(&err.to_string())
 }
 
-/// [`friendly_error`] for error text that is already a string.
+/// [`friendly_error()`] for error text that is already a string.
 ///
 /// Text with no server function prefix and no reason class is passed through unchanged, so a
 /// host that already wrote its own sentence keeps it.
@@ -120,6 +120,12 @@ fn known_sentence(raw: &str) -> Option<String> {
             "unsupported" => {
                 "This site can't send text messages yet. Skip this step for now, or ask the site's admin."
             }
+            "invalid_phone" => "Enter a valid phone number, like (555) 123-4567.",
+            "delivery" => "We couldn't send the code. Check the number or address, then try again.",
+            "mismatch" => {
+                "That code didn't work. Codes change every 30 seconds, so use the one your app shows now, or a recovery code."
+            }
+            "rate_limited" => return Some(lockout_sentence(retry_after_secs(raw))),
             "resend_throttled" => "We just sent you a code. Wait a minute before asking for another.",
             _ => return None,
         }
@@ -291,6 +297,26 @@ mod tests {
         assert_eq!(
             friendly_error_text(&running("Too many attempts; try again later")),
             "Too many wrong codes. Wait a few minutes, then send yourself a new code."
+        );
+    }
+
+    #[test]
+    fn invalid_phone_and_factor_classes() {
+        assert_eq!(
+            friendly_error_text(&running(
+                "reason_class=invalid_phone: enter a valid phone number"
+            )),
+            "Enter a valid phone number, like (555) 123-4567."
+        );
+        assert_eq!(
+            friendly_error_text(&running(
+                "reason_class=rate_limited: too many attempts; try again later"
+            )),
+            "Too many wrong codes. Wait a few minutes, then send yourself a new code."
+        );
+        assert_eq!(
+            friendly_error_text(&running("reason_class=mismatch: invalid totp code")),
+            "That code didn't work. Codes change every 30 seconds, so use the one your app shows now, or a recovery code."
         );
     }
 

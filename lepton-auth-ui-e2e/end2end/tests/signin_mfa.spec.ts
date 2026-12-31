@@ -94,7 +94,7 @@ test.describe("pw-signin-mfa", () => {
       timeout: 30_000,
     });
     await expect(root.getByTestId("signin-mfa-error")).toContainText(
-      /Invalid authentication code|invalid/i,
+      "That code didn't work. Codes change every 30 seconds",
     );
     await expect(page.getByTestId("welcome-authenticated")).toHaveCount(0);
     await expect(root.getByTestId("signin-mfa-step")).toBeVisible();

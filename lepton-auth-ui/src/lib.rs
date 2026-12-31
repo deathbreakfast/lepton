@@ -210,7 +210,7 @@
 
 /// Leptos UI components for the auth flows (dialogs and embeddable form content).
 pub mod components;
-/// Plain sentences for server function errors ([`friendly_error`]).
+/// Plain sentences for server function errors ([`friendly_error()`]).
 pub mod friendly_error;
 
 pub use friendly_error::{friendly_error, friendly_error_text};
