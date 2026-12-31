@@ -1,4 +1,10 @@
-import { test, expect, authDialog, dismissAuthOverlay } from "./fixtures";
+import {
+  test,
+  expect,
+  authDialog,
+  dismissAuthOverlay,
+  waitForHydration,
+} from "./fixtures";
 
 async function gotoAccountSettingsSignedIn(
   page: import("@playwright/test").Page,
@@ -65,6 +71,7 @@ test.describe("pw-oauth link settings", () => {
       /Google/i,
     );
 
+    await waitForHydration(page);
     await dismissAuthOverlay(page);
     const unlinkBtn = page
       .getByTestId("connected-accounts-row")
