@@ -205,7 +205,7 @@ async fn delete_invite(invite: &PendingInvite, uv: &Valence) -> bool {
     else {
         return false;
     };
-    match PendingInvite::delete(&id, uv, valence::use_!(r"Once an **email invite** is used or has expired, we **delete it** so it can't be applied twice. The invitee's own session removes it."))
+    match PendingInvite::delete_now(&id, uv, valence::use_!(r"Once an **email invite** is used or has expired, we **delete it** so it can't be applied twice. The invitee's own session removes it."))
         .await
     {
         Ok(()) => true,
