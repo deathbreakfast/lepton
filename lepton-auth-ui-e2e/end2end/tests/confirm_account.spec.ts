@@ -154,13 +154,16 @@ test.describe("pw-confirm funnel + re-entry", () => {
       });
     }
     await expect(page.getByTestId("confirm-email-error")).toContainText(
-      "Too many attempts",
+      /Too many wrong codes\. Wait 5 minutes, then send yourself a new code\./,
+    );
+    await expect(page.getByTestId("confirm-email-error")).not.toContainText(
+      /server function|reason_class/,
     );
     // Locked: the right code is refused too.
     await input.fill(code);
     await clickTestId(page, "confirm-email-verify");
     await expect(page.getByTestId("confirm-email-error")).toContainText(
-      "Too many attempts",
+      /Too many wrong codes\. Wait \d+ minutes?/,
     );
     await expect(page.getByTestId("confirm-step-phone")).toHaveCount(0);
   });

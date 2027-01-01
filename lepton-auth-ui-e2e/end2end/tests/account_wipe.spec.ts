@@ -59,7 +59,7 @@ test.describe("pw-account-wipe", () => {
       timeout: 30_000,
     });
     await expect(page.getByTestId("account-wipe-error")).toContainText(
-      /Current password is incorrect/i,
+      "That isn't your current password. Check it and try again.",
     );
     await expect(page.getByTestId("account-settings-container")).toBeVisible();
   });

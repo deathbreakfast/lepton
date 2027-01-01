@@ -123,7 +123,12 @@ pub fn StepUpContent(controller: StepUpController) -> impl IntoView {
                             {move || {
                                 client_error
                                     .get()
-                                    .or_else(|| controller.error().get())
+                                    .or_else(|| {
+                                        controller
+                                            .error()
+                                            .get()
+                                            .map(|e| crate::friendly_error_text(&e))
+                                    })
                                     .unwrap_or_default()
                             }}
                         </MessageBar>

@@ -325,7 +325,7 @@ test.describe("pw-step-up-modal", () => {
       timeout: 30_000,
     });
     await expect(root.getByTestId("step-up-error")).toContainText(
-      /Current password is incorrect/i,
+      "That isn't your current password. Check it and try again.",
     );
     await expect(page.getByTestId("step-up-demo-success")).toHaveCount(0);
   });

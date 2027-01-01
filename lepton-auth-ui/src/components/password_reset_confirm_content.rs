@@ -1,19 +1,85 @@
 //! [`PasswordResetConfirmContent`] — the "set new password" form for a reset token.
 
 use leptos::prelude::*;
+use leptos_router::hooks::use_navigate;
+use leptos_router::NavigateOptions;
+use orbital_base_components::Handler;
 use orbital_core_components::{
-    Button, ButtonType, Field, Flex, FlexGap, InfoLabel, InfoLabelInfo, Input, InputAppearance,
-    InputBind, InputType, Link, MessageBar, MessageBarIntent,
+    Body1, Button, ButtonAppearance, ButtonType, Field, Flex, FlexGap, Input, InputAppearance,
+    InputBind, InputEvents, InputType, Link, MessageBar, MessageBarIntent,
 };
 
-use lepton_auth::security::password_requirement_results;
+use lepton_auth::actions::password_reset::check_password_reset_token;
+
+use super::password_requirements::PasswordRequirementList;
 
 /// Form that takes a reset token and new password and submits
 /// [`lepton_auth::actions::password_reset::ResetPassword`].
+///
+/// When the page opens with a token in the URL, it checks the token first
+/// ([`check_password_reset_token`]). An expired or used link shows "This reset link has
+/// expired or was already used" with a Send a new link button, and no password fields.
 #[component]
 pub fn PasswordResetConfirmContent(
     #[prop(into)] token_from_query: Signal<String>,
 ) -> impl IntoView {
+    // Keyed on the URL's token only, so typing in the form never refetches it.
+    let link_check = Resource::new(
+        move || token_from_query.get(),
+        |token| async move {
+            // A failed check falls through to the form; submitting still validates the token.
+            check_password_reset_token(token).await.unwrap_or(true)
+        },
+    );
+
+    view! {
+        <Suspense fallback=|| view! { <Body1>"Checking your link…"</Body1> }>
+            {move || {
+                link_check.get().map(|usable| {
+                    if usable {
+                        view! { <ResetPasswordForm token_from_query=token_from_query/> }.into_any()
+                    } else {
+                        view! { <ResetLinkUsed/> }.into_any()
+                    }
+                })
+            }}
+        </Suspense>
+    }
+}
+
+/// Shown instead of the form when the reset link is expired or already used.
+#[component]
+fn ResetLinkUsed() -> impl IntoView {
+    let navigate = use_navigate();
+    let send_new_link = Callback::new(move |_| {
+        navigate(
+            lepton_auth::paths::RESET_PASSWORD_REQUEST,
+            NavigateOptions::default(),
+        );
+    });
+    view! {
+        <div data-testid="password-reset-link-invalid">
+            <Flex vertical=true gap=FlexGap::Medium>
+                <MessageBar intent=MessageBarIntent::Error>
+                    "This reset link has expired or was already used. Send yourself a new one."
+                </MessageBar>
+                <div data-testid="password-reset-send-new-link">
+                    <Button
+                        appearance=ButtonAppearance::Primary
+                        on_click=send_new_link
+                    >
+                        "Send a new link"
+                    </Button>
+                </div>
+                <Link href=lepton_auth::paths::SIGNIN inline=true>"Back to sign in"</Link>
+            </Flex>
+        </div>
+    }
+}
+
+/// The token and new-password fields, shown once the link check passes.
+#[component]
+fn ResetPasswordForm(token_from_query: Signal<String>) -> impl IntoView {
     let action = ServerAction::<lepton_auth::actions::password_reset::ResetPassword>::new();
     let token_input = RwSignal::new(String::new());
     Effect::new(move |_| {
@@ -23,7 +89,7 @@ pub fn PasswordResetConfirmContent(
         }
     });
     let password_preview = RwSignal::new(String::new());
-    let requirements = Memo::new(move |_| password_requirement_results(&password_preview.get()));
+    let password_blurred = RwSignal::new(false);
 
     view! {
         <Flex vertical=true gap=FlexGap::Medium>
@@ -41,7 +107,7 @@ pub fn PasswordResetConfirmContent(
                                     .value()
                                     .get()
                                     .and_then(Result::err)
-                                    .map_or_else(String::new, |e| e.to_string())
+                                    .map_or_else(String::new, |e| crate::friendly_error(&e))
                             }}
                         </MessageBar>
                     </div>
@@ -76,22 +142,17 @@ pub fn PasswordResetConfirmContent(
                                 input_type: Signal::from(InputType::Password),
                                 ..Default::default()
                             }
+                            events=InputEvents {
+                                on_blur: Some(Handler::on(move |_: leptos::ev::FocusEvent| password_blurred.set(true))),
+                                ..InputEvents::default()
+                            }
                         />
                     </Field>
-                    <MessageBar intent=MessageBarIntent::Info>
-                        <InfoLabel>
-                            "Password requirements (hover for details)"
-                            <InfoLabelInfo slot>
-                                <ul data-testid="reset-password-requirements">
-                                    <For
-                                        each=move || requirements.get()
-                                        key=|item| item.label
-                                        children=move |item| view! { <li>{item.label}</li> }
-                                    />
-                                </ul>
-                            </InfoLabelInfo>
-                        </InfoLabel>
-                    </MessageBar>
+                    <PasswordRequirementList
+                        password=password_preview.into()
+                        show_unmet=password_blurred.into()
+                        list_test_id="reset-password-requirements"
+                    />
                     <Field label="Confirm new password" required=true>
                         <Input bind=InputBind { name: "confirm_password".into(), ..InputBind::default() } appearance=InputAppearance { input_type: Signal::from(InputType::Password), ..Default::default() } />
                     </Field>

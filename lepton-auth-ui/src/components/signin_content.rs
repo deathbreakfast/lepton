@@ -4,11 +4,11 @@ use lepton_auth::actions::signin::SigninClientOutcome;
 use leptos::prelude::*;
 use leptos_router::hooks::{use_location, use_navigate};
 use leptos_router::NavigateOptions;
-use orbital_core_components::FormHint;
 use orbital_core_components::{
     Body1, Button, ButtonAppearance, ButtonType, Field, Flex, FlexGap, Input, InputAppearance,
     InputBind, InputType, Link, MessageBar, MessageBarIntent, Text,
 };
+use orbital_core_components::{Checkbox, FormHint};
 
 use super::oauth_provider_buttons::OAuthProviderButtons;
 
@@ -68,6 +68,7 @@ pub fn SigninContent(
     let has_webauthn = RwSignal::new(false);
     let mfa_error = RwSignal::new(Option::<String>::None);
     let passkey_redirect = RwSignal::new(Option::<String>::None);
+    let remember_browser = RwSignal::new(false);
 
     Effect::new({
         let navigate = navigate.clone();
@@ -115,7 +116,7 @@ pub fn SigninContent(
             }
             Some(Ok(SigninClientOutcome::NeedsMfa { .. })) | None => {}
             Some(Err(e)) => {
-                mfa_error.set(Some(e.to_string()));
+                mfa_error.set(Some(crate::friendly_error(&e)));
             }
         }
     });
@@ -147,7 +148,7 @@ pub fn SigninContent(
             spawn_local_scoped(async move {
                 match run_mfa_webauthn().await {
                     Ok(redirect_to) => passkey_redirect.set(Some(redirect_to)),
-                    Err(e) => mfa_error.set(Some(e)),
+                    Err(e) => mfa_error.set(Some(crate::friendly_error_text(&e))),
                 }
             });
         }
@@ -168,7 +169,7 @@ pub fn SigninContent(
                                     .value()
                                     .get()
                                     .and_then(Result::err)
-                                    .map_or_else(String::new, |e| e.to_string())
+                                    .map_or_else(String::new, |e| crate::friendly_error(&e))
                             }}
                         </MessageBar>
                     </div>
@@ -260,11 +261,17 @@ pub fn SigninContent(
                                 </div>
                                 <div data-testid="signin-mfa-remember">
                                     <Field label="Remember this browser">
-                                        <label>
-                                            <input type="checkbox" name="remember" value="true" />
-                                            " Remember this browser for 30 days"
-                                        </label>
+                                        <Checkbox
+                                            checked=remember_browser
+                                            label="Remember this browser for 30 days"
+                                        />
                                     </Field>
+                                    // Orbital's Checkbox has no `name`; this carries its state in the form.
+                                    <input
+                                        type="hidden"
+                                        name="remember"
+                                        prop:value=move || if remember_browser.get() { "true" } else { "false" }
+                                    />
                                 </div>
                                 <div data-testid="signin-mfa-submit">
                                     <Button button_type=ButtonType::Submit>"Verify"</Button>

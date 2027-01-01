@@ -10,6 +10,8 @@
 //! | Resend cooldown | `email_resend_wait_secs`, `resend_wait_secs` |
 //! | Issue / consume phone (`phone`) | `issue_phone_verification_token`, `try_consume_phone_verification_token` |
 //! | Consume email code (attempt lockout) | `consume_email_verification_token` |
+//! | Time left on an email code lockout | `email_verification_lockout_secs` |
+//! | Check a reset token without using it | `password_reset_token_usable` |
 //! | Consume reset token (unique-marker winner) | `try_consume_password_reset_token` |
 //!
 //! Consume uses an **optimistic unique-marker** pattern (not a DB `UPDATE … WHERE` CAS):
@@ -49,7 +51,7 @@ use valence::RecordId;
 use valence::Valence;
 
 #[cfg(feature = "ssr")]
-use crate::attempt_throttle::{is_locked, record_failure};
+use crate::attempt_throttle::{is_locked, lockout_remaining_secs, record_failure};
 #[cfg(feature = "ssr")]
 use crate::security::random_token_part;
 
@@ -241,6 +243,36 @@ pub async fn consume_email_verification_token(
         return Ok(Err(TokenLifecycleError::Used));
     }
     Ok(Ok(token))
+}
+
+/// Seconds left on `user`'s email code lockout, or `None` when the code isn't locked.
+#[cfg(feature = "ssr")]
+pub async fn email_verification_lockout_secs(
+    valence: &Valence,
+    user: &RecordId,
+) -> Result<Option<i64>, ServerFnError> {
+    let token = EmailVerificationToken::get(&email_verification_challenge_id(user), valence, valence::use_!(r"When you have **entered too many wrong codes**, we **load your email verification token** only to read when the lockout ends, so the page can tell you how long to wait. The time is not shown to anyone else."))
+        .await
+        .map_err(|_| token_store_error("load"))?;
+    Ok(token.and_then(|t| lockout_remaining_secs(t.locked_until(), Utc::now())))
+}
+
+/// Whether a password reset token exists, matches, and is unused and unexpired.
+///
+/// Read-only: the token is not consumed. The reset page calls this when it opens so a used
+/// or expired link says so before any password is typed.
+#[cfg(feature = "ssr")]
+pub async fn password_reset_token_usable(
+    token_id: &str,
+    plaintext_token: &str,
+    valence: &Valence,
+) -> Result<bool, ServerFnError> {
+    use lepton_host_adapter::generated::PasswordResetToken;
+
+    let token = PasswordResetToken::get(token_id, valence, valence::use_!(r"When you **open a password reset link**, we **load its reset token** to check that it matches, is unused and has not expired, so the page can tell you right away if the link no longer works. Nothing is changed and the token is not shown."))
+        .await
+        .map_err(|_| token_store_error("load"))?;
+    Ok(token.is_some_and(|t| ready_to_consume(&t, plaintext_token).is_ok()))
 }
 
 /// Validate, then unique-marker-consume a password reset token before any password write.

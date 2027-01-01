@@ -94,7 +94,7 @@ test.describe("pw-signin-mfa", () => {
       timeout: 30_000,
     });
     await expect(root.getByTestId("signin-mfa-error")).toContainText(
-      /Invalid authentication code|invalid/i,
+      "That code didn't work. Codes change every 30 seconds",
     );
     await expect(page.getByTestId("welcome-authenticated")).toHaveCount(0);
     await expect(root.getByTestId("signin-mfa-step")).toBeVisible();
@@ -116,7 +116,7 @@ test.describe("pw-signin-mfa", () => {
     await expect(root.getByTestId("signin-mfa-remember")).toContainText(
       "30 days",
     );
-    await root.getByTestId("signin-mfa-remember").locator('input[name="remember"]').check();
+    await root.getByTestId("signin-mfa-remember").getByRole("checkbox").check();
     await root
       .getByTestId("signin-mfa-totp")
       .locator('input[name="code"]')
@@ -332,7 +332,7 @@ test.describe("pw-signin-mfa", () => {
     await expect(root.getByTestId("signin-mfa-step")).toBeVisible({
       timeout: 30_000,
     });
-    await root.getByTestId("signin-mfa-remember").locator('input[name="remember"]').check();
+    await root.getByTestId("signin-mfa-remember").getByRole("checkbox").check();
     await root
       .getByTestId("signin-mfa-totp")
       .locator('input[name="code"]')

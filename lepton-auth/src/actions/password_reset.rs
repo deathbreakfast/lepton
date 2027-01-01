@@ -98,6 +98,29 @@ pub async fn request_password_reset(
     Ok(())
 }
 
+/// Whether a reset link's token can still be used (it matches and is unused and unexpired).
+///
+/// The reset page calls this when it opens, so a used or expired link says so before any
+/// password is typed. An empty token returns `true`: the page then asks for the token by hand.
+/// The token is not consumed.
+#[server(CheckPasswordResetToken)]
+pub async fn check_password_reset_token(
+    /// Password-reset token from the emailed link.
+    token: String,
+) -> Result<bool, ServerFnError> {
+    let token = token.trim().to_string();
+    if token.is_empty() {
+        return Ok(true);
+    }
+    let ctx = higgs::Higgs::from_request().await?;
+    // The reset flow has no session; reading the token needs its SYSTEM_ONLY policy, the same
+    // as `reset_password` below.
+    let valence = ctx
+        .unsafe_system_valence()
+        .map_err(|e| ServerFnError::new(e.to_string()))?;
+    crate::token_helpers::password_reset_token_usable(&token, &token, &valence).await
+}
+
 /// Validate a password reset token and set the associated user's new password.
 #[server(ResetPassword)]
 pub async fn reset_password(

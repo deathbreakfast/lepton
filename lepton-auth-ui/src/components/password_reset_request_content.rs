@@ -31,7 +31,7 @@ pub fn PasswordResetRequestContent() -> impl IntoView {
                                 .value()
                                 .get()
                                 .and_then(Result::err)
-                                .map_or_else(String::new, |e| e.to_string())
+                                .map_or_else(String::new, |e| crate::friendly_error(&e))
                         }}
                     </MessageBar>
                 </div>

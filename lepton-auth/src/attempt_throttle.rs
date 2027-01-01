@@ -13,6 +13,17 @@ pub fn is_locked(locked_until: Option<&DateTime<Utc>>, now: DateTime<Utc>) -> bo
     locked_until.is_some_and(|until| *until > now)
 }
 
+/// Whole seconds until `locked_until` passes (at least 1), or `None` when not locked.
+#[must_use]
+pub fn lockout_remaining_secs(
+    locked_until: Option<&DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> Option<i64> {
+    locked_until
+        .filter(|until| **until > now)
+        .map(|until| (*until - now).num_seconds().max(1))
+}
+
 /// Next failed-attempt count and optional new lockout deadline after a miss.
 #[must_use]
 pub fn record_failure(failed_attempts: i64, now: DateTime<Utc>) -> (i64, Option<DateTime<Utc>>) {
@@ -43,6 +54,21 @@ mod tests {
             StepUpError::StepUpRateLimited.reason_class(),
             "step_up_rate_limited"
         );
+    }
+
+    #[test]
+    fn lockout_remaining_counts_down_then_clears() {
+        let now = Utc::now();
+        let (_, until) = record_failure(MAX_FAILED_ATTEMPTS - 1, now);
+        assert_eq!(
+            lockout_remaining_secs(until.as_ref(), now),
+            Some(LOCKOUT_SECS)
+        );
+        let later = now + Duration::seconds(LOCKOUT_SECS - 1);
+        assert_eq!(lockout_remaining_secs(until.as_ref(), later), Some(1));
+        let after = now + Duration::seconds(LOCKOUT_SECS + 1);
+        assert_eq!(lockout_remaining_secs(until.as_ref(), after), None);
+        assert_eq!(lockout_remaining_secs(None, now), None);
     }
 
     #[test]
