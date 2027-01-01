@@ -32,7 +32,7 @@ pub async fn try_mfa_skip_trusted_browser(
         return Ok(None);
     };
     let _ = touch_auth_device(valence, &user.id, &device_id).await;
-    finalize_login(auth_session, session, user, Some(&device_id)).await?;
+    finalize_login(auth_session, session, valence, user, Some(&device_id)).await?;
     tracing::info!(
         operation = "session_mfa.skip",
         kind = "trusted_browser",

@@ -78,7 +78,7 @@ pub async fn begin_session_for_authenticated_user(
 
     let needs_mfa = user_has_enabled_totp(valence, &user.id).await?;
     if !needs_mfa {
-        finalize_login(auth_session, session, user, None).await?;
+        finalize_login(auth_session, session, valence, user, None).await?;
         tracing::info!(
             operation = "session_mfa.begin",
             outcome = "completed",
@@ -110,7 +110,7 @@ pub async fn begin_session_for_authenticated_user(
         match verify_device_binding(valence, &user.id, cookie).await {
             Ok(device_id) => {
                 let _ = crate::devices::touch_auth_device(valence, &user.id, &device_id).await;
-                finalize_login(auth_session, session, user, Some(&device_id)).await?;
+                finalize_login(auth_session, session, valence, user, Some(&device_id)).await?;
                 tracing::info!(
                     operation = "session_mfa.begin",
                     outcome = "completed",

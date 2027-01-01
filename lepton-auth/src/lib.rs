@@ -352,6 +352,8 @@ pub mod factor;
 #[cfg(feature = "ssr")]
 pub mod identity_delete;
 #[cfg(feature = "ssr")]
+pub mod invites;
+#[cfg(feature = "ssr")]
 pub mod oauth;
 /// Route path constants shared between server routes and client-side links.
 pub mod paths;

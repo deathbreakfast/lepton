@@ -305,6 +305,7 @@ pub mod embedded_surreal;
 /// Build-generated Valence models for identity tables (see the [crate-level
 /// overview](self)).
 pub mod generated;
+pub mod invites;
 /// Signup-time row ownership assignment for identity models.
 pub mod ownership;
 pub mod privacy_policies;

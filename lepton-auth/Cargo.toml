@@ -128,6 +128,10 @@ name = "membership_primary_clear"
 required-features = ["ssr", "test-utils", "phone"]
 
 [[test]]
+name = "invites"
+required-features = ["ssr"]
+
+[[test]]
 name = "delivery_secret_redaction"
 required-features = ["ssr"]
 

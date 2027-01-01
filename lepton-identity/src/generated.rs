@@ -10,6 +10,7 @@
 use valence::privacy_policies::common::{AUTHENTICATED, PUBLIC_READ, SYSTEM_ONLY};
 use valence::privacy_policies::owner::{OWNER_BY_ID, OWNER_BY_USER_FIELD};
 
+use crate::invites::INVITE_EMAIL_HOLDER;
 use crate::privacy_policies::{
     CHAT_HANDLE_SHARED, CONTACT_EMAIL_SHARED, CONTACT_PHONE_SHARED, OWNER_BY_UPLOADED_BY,
 };
