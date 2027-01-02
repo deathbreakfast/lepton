@@ -1,7 +1,7 @@
 //! Record email invites and hand them to the invitee when they sign in.
 //!
 //! [`record_invite`] saves a product's grant for an email address as a
-//! [`PendingInvite`](lepton_host_adapter::generated::PendingInvite) keyed by
+//! [`PendingInvite`] keyed by
 //! [`normalized_email_hash`]. It never looks anyone up, so its answer is the same whether or
 //! not an account has that address, and a caller can't use it to find out. Each inviter gets
 //! [`INVITES_PER_MINUTE`] and [`INVITES_PER_DAY`] invites, counted separately from people
