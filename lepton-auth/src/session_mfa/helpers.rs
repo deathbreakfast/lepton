@@ -150,9 +150,12 @@ pub(super) async fn load_pending_mfa(session: &Session) -> Result<PendingMfa, Se
     })
 }
 
+/// Log `user` in, bind the device, then apply the user's pending email invites
+/// ([`crate::invites::redeem_for_user`]) as the user. An invite failure never fails the sign-in.
 pub(super) async fn finalize_login(
     auth_session: &mut axum_login::AuthSession<lepton_host_adapter::Backend>,
     session: &Session,
+    valence: &Valence,
     user: &User,
     device_id: Option<&str>,
 ) -> Result<(), SessionMfaError> {
@@ -170,5 +173,6 @@ pub(super) async fn finalize_login(
             .await
             .map_err(|_| SessionMfaError::Session)?;
     }
+    crate::invites::redeem_for_user(&bare_id(&user.id), valence).await;
     Ok(())
 }

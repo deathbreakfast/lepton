@@ -168,7 +168,7 @@ pub async fn complete_sign_in_totp(
 
     let referer = pending.referer.clone();
     let email_verified = user.email_verified;
-    finalize_login(auth_session, session, &user, device_id.as_deref()).await?;
+    finalize_login(auth_session, session, valence, &user, device_id.as_deref()).await?;
     tracing::info!(
         operation = "session_mfa.complete_totp",
         outcome = "ok",
@@ -244,7 +244,7 @@ pub async fn complete_sign_in_webauthn(
 
     let referer = pending.referer.clone();
     let email_verified = user.email_verified;
-    finalize_login(auth_session, session, &user, Some(&view.id)).await?;
+    finalize_login(auth_session, session, valence, &user, Some(&view.id)).await?;
     tracing::info!(
         operation = "session_mfa.complete_webauthn",
         outcome = "ok",

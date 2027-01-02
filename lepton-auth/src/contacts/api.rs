@@ -322,7 +322,8 @@ pub async fn set_account_primary_phone(
     Ok(())
 }
 
-/// Mark an [`AccountEmail`] verified and, for members with no login email, set it.
+/// Mark an [`AccountEmail`] verified and, for members with no login email, set it. Then
+/// applies each member's pending email invites ([`crate::invites::redeem_for_user`]).
 pub async fn mark_account_email_verified(
     valence: &Valence,
     account_email: &AccountEmail,
@@ -357,6 +358,8 @@ pub async fn mark_account_email_verified(
         if user.primary_email().is_none() {
             set_primary_email(valence, membership.user(), &email_id).await?;
         }
+        // A newly verified primary email may have invites waiting for it.
+        crate::invites::redeem_for_user(&uid, valence).await;
     }
     #[cfg(feature = "spectra")]
     crate::spectra_emit::contact(
